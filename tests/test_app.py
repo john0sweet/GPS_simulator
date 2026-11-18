@@ -57,6 +57,13 @@ class ApplicationTests(unittest.TestCase):
             self.assertTrue(lesson["exercise"])
             self.assertIn(lesson["quiz"]["answer"], range(len(lesson["quiz"]["choices"])))
 
+    def test_static_site_assets_are_available(self):
+        for path in ("/", "/app.js", "/simulator.js", "/style.css", "/data/lessons.json"):
+            with self.subTest(path=path):
+                status, body = self.request("GET", path)
+                self.assertEqual(status, 200)
+                self.assertTrue(body)
+
 
 if __name__ == "__main__":
     unittest.main()

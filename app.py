@@ -36,10 +36,15 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         path = urlsplit(self.path).path
-        if path == "/api/lessons":
+        if path in ("/api/lessons", "/data/lessons.json"):
             self.send_data(200, "application/json; charset=utf-8", (ROOT / "data" / "lessons.json").read_bytes())
             return
-        files = {"/": "index.html", "/app.js": "app.js", "/style.css": "style.css"}
+        files = {
+            "/": "index.html",
+            "/app.js": "app.js",
+            "/simulator.js": "simulator.js",
+            "/style.css": "style.css",
+        }
         filename = files.get(path)
         if filename is None:
             self.send_error(404)

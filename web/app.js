@@ -1,3 +1,5 @@
+import {simulate as simulateScenario} from "./simulator.js";
+
 "use strict";
 
 const fields = ["latitude_deg", "longitude_deg", "altitude_m", "satellite_count", "noise_scale", "clock_bias_m", "seed", "environment", "correction"];
@@ -27,17 +29,13 @@ function feedback(message, error = false) {
   byId("feedback").classList.toggle("error", error);
 }
 
-async function simulate() {
+function simulate() {
   const request = ++requestNumber;
   let config;
   try {
     config = configFromForm();
-    const response = await fetch("/api/simulate", {
-      method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(config)
-    });
-    const result = await response.json();
+    const result = simulateScenario(config);
     if (request !== requestNumber) return;
-    if (!response.ok) throw new Error(result.error || `Simulation failed (${response.status}).`);
     lastResult = result;
     renderResult(result);
   } catch (error) {
@@ -153,9 +151,7 @@ byId("scenario-file").addEventListener("change", async (event) => {
     const saved = JSON.parse(await file.text());
     if (saved.version !== 1 || !saved.config || typeof saved.config !== "object" || Array.isArray(saved.config) || fields.some((name) => !(name in saved.config))) throw new Error("Invalid scenario file or unsupported version.");
     if (typeof saved.config.noise_scale !== "number" || Math.abs(saved.config.noise_scale * 10 - Math.round(saved.config.noise_scale * 10)) > 1e-8) throw new Error("Error strength must use increments of 0.1.");
-    const response = await fetch("/api/simulate", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(saved.config)});
-    const result = await response.json();
-    if (!response.ok) throw new Error(result.error || "Invalid scenario.");
+    simulateScenario(saved.config);
     for (const name of fields) byId(name).value = saved.config[name];
     scheduleSimulation();
   } catch (error) { feedback(`Could not load scenario: ${error.message}`, true); }
@@ -225,7 +221,7 @@ function renderLesson() {
 
 async function loadLessons() {
   try {
-    const response = await fetch("/api/lessons");
+    const response = await fetch("./data/lessons.json");
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     lessons = await response.json();
     if (!Array.isArray(lessons) || !lessons.length) throw new Error("No lessons available.");

@@ -1,12 +1,18 @@
 # GPS Lab
 
-An interactive, local teaching and self-study application for exploring how GPS positioning works.
+An interactive, browser-based teaching and self-study application for exploring how GPS positioning works.
 
-## Get started on Windows
+## Run on GitHub Pages
+
+The application is a static website: the simulator runs in the browser, and lessons are loaded from a JSON file served with the site. No local Python server or third-party packages are required for visitors.
+
+The GitHub Actions workflow publishes the site when changes are pushed to `main`. In the repository's **Settings → Pages**, choose **GitHub Actions** as the build and deployment source. The site will then be available at the Pages URL shown in that settings page. The same workflow can also be started manually from the **Actions** tab.
+
+## Run locally on Windows
 
 1. Install Python 3.10 or later from [python.org](https://www.python.org/downloads/), including the Python launcher.
 2. Open PowerShell in this project folder.
-3. Run `py app.py` and open the address printed in the terminal if a browser does not open automatically.
+3. Run `py app.py` to preview the site locally, then open the address printed in the terminal if a browser does not open automatically. This optional server is not needed for the GitHub Pages deployment.
 4. On **Simulator**, change the environment, satellite count or error strength. The results update automatically; **Run simulation** also applies the current inputs.
 5. Select **Learn & practise** for explanations, exercises and self-check questions.
 6. Press `Ctrl+C` in the terminal to stop the server.
@@ -33,7 +39,7 @@ The seed controls the synthetic geometry, error draws, and the simple random obs
 
 The lessons cover system segments, trilateration, GPS frequencies and codes, navigation messages, receiver starts, acquisition and tracking, error sources and mitigation, other GNSS, and applications and modernization. The simulator does **not** generate real RF signals, perform signal acquisition/tracking, decode navigation messages, simulate other constellations, or implement operational DGPS/SBAS.
 
-The Python standard-library server listens only on `127.0.0.1`; there are no accounts or cloud services. It is intended for use on the same computer, not as a public or multi-user server. Scenario and CSV exports are local browser downloads.
+All simulation runs in the visitor's browser; no scenario data is sent to a server. Scenario and CSV exports are local browser downloads. The Python standard-library server is retained only as an optional local preview and listens on `127.0.0.1`.
 
 ## Development
 
@@ -41,6 +47,7 @@ Run the tests from the project directory:
 
 ```powershell
 py -m unittest discover -s tests -v
+node --test tests/*.test.mjs
 ```
 
-The evolving functional requirements and known limitations are maintained in [requirements.txt](requirements.txt).
+The evolving functional requirements and known limitations are maintained in [requirements.txt](requirements.txt). The GitHub Pages workflow packages `web/` with `data/lessons.json` into a static site artifact.
