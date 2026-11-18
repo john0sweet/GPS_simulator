@@ -1,0 +1,212 @@
+[
+  {
+    "id": "gps-segments-and-geometry",
+    "title": "The GPS system and satellite geometry",
+    "summary": "Explore the space, control, and user segments, then see why several satellites are needed to estimate a receiver's position.",
+    "sections": [
+      {
+        "heading": "Three connected segments",
+        "body": "The space segment is the constellation of GPS satellites orbiting Earth. Satellites broadcast timed radio signals and navigation data. The control segment consists of monitor stations, ground antennas, and a master control system that track the satellites, estimate their orbits and clock behavior, and upload updated data. The user segment includes receivers in phones, vehicles, aircraft, survey equipment, and timing systems. A receiver listens to broadcasts; it does not need to transmit to GPS satellites."
+      },
+      {
+        "heading": "Why geometry matters",
+        "body": "A receiver estimates how far each satellite is by measuring signal travel time. Each measured distance defines a sphere around a satellite, but receiver clock error means these are pseudoranges rather than perfect geometric ranges. Satellites spread across the sky usually give a better constrained position than satellites clustered in one direction. Geometry is often summarized by dilution of precision; poor geometry magnifies measurement errors."
+      },
+      {
+        "heading": "Trilateration and four unknowns",
+        "body": "GPS positioning is commonly described as trilateration: use distances to known satellite positions, not angles, to find the receiver. In a basic three-dimensional fix, the receiver must solve four unknowns: its three coordinates (x, y, z) and its receiver clock offset. A fourth satellite supplies the additional independent measurement needed to solve for that clock offset along with position. More than four usable satellites provide redundancy and can improve robustness and accuracy, depending on their geometry and measurement quality."
+      }
+    ],
+    "exercise": "Sketch the three GPS segments and label one example component in each. Draw four satellites around a receiver and explain why three measured pseudoranges alone do not generally solve for all four unknowns.",
+    "quiz": {
+      "question": "What are the four unknowns in a basic three-dimensional GPS position solution?",
+      "choices": [
+        "Latitude, longitude, altitude, and satellite speed",
+        "Receiver x, y, and z coordinates, and receiver clock offset",
+        "Three satellite positions and atmospheric temperature"
+      ],
+      "answer": 1,
+      "explanation": "The receiver estimates three position coordinates and its clock offset. Satellite positions and clock corrections are obtained from navigation data and system models."
+    }
+  },
+  {
+    "id": "gps-signals-and-codes",
+    "title": "GPS frequencies, signals, and ranging codes",
+    "summary": "Compare the L1, L2, and L5 bands and understand what C/A and P(Y) codes do, including the limits on restricted signals.",
+    "sections": [
+      {
+        "heading": "Carrier frequencies and signal makeup",
+        "body": "GPS signals are transmitted on L1 at 1575.42 MHz, L2 at 1227.60 MHz, and L5 at 1176.45 MHz. A signal uses a radio-frequency carrier, a satellite-specific spreading code that lets a receiver identify and measure it, and navigation data or a data-free component depending on the signal. Public civil signals include legacy L1 C/A, modernized L2C, L5, and L1C on satellites that broadcast it. Availability depends on satellite and receiver support; not every satellite broadcasts every modernized signal."
+      },
+      {
+        "heading": "C/A and P(Y)",
+        "body": "The legacy C/A code is an openly specified civil ranging code broadcast on L1. It repeats every millisecond at 1.023 million chips per second. The precision P code is transmitted on L1 and L2; when anti-spoofing is enabled it is encrypted into the P(Y) signal. Direct authorized access to and decoding of the Y code requires appropriate cryptographic equipment and keys. Some civil receivers use codeless or semi-codeless processing to derive L1/L2 measurements from P(Y) signals without decrypting or recovering the Y code; these techniques have measurement and sensitivity tradeoffs and do not provide the keys or decode the restricted code. A classroom simulator should distinguish such measurements from authorized code access. GPS also broadcasts newer open civil signals, so C/A and P(Y) are not the complete signal catalog."
+      },
+      {
+        "heading": "Why multiple frequencies help",
+        "body": "The ionosphere delays radio signals by an amount that depends on frequency. A dual-frequency receiver can combine measurements from two frequencies to estimate and largely remove the first-order ionospheric delay. L2C and L5 provide modern civil options where available. Frequency alone does not guarantee a better fix: signal availability, antenna, receiver design, satellite geometry, and obstructions still matter."
+      }
+    ],
+    "exercise": "Make a comparison table with one row each for L1, L2, and L5. Add their frequencies and an example signal or code, then write one sentence about how two-frequency measurements help with ionospheric delay.",
+    "quiz": {
+      "question": "Which statement correctly describes GPS P(Y)?",
+      "choices": [
+        "It is an openly available civil code that any receiver can decode",
+        "It is the encrypted form of the P code used for restricted access",
+        "It is the navigation message broadcast only on L5"
+      ],
+      "answer": 1,
+      "explanation": "Direct access to the encrypted Y code requires authorization and keys, although some civil receivers can obtain measurements with codeless or semi-codeless techniques without decrypting it. Open civil signals such as C/A, L2C, and L5 are distinct."
+    }
+  },
+  {
+    "id": "gps-navigation-message",
+    "title": "Ranging codes and navigation messages",
+    "summary": "Separate the ranging code from navigation data and learn the structure of legacy GPS LNAV and newer civilian messages.",
+    "sections": [
+      {
+        "heading": "Two jobs in a broadcast",
+        "body": "A ranging code lets a receiver correlate a known pattern with the received signal, identify a satellite, and estimate code phase and travel time. Navigation data supplies information such as satellite clock corrections, orbit parameters, satellite health, and constellation information. These are different parts of the signal: measuring code phase is not the same operation as decoding the navigation message."
+      },
+      {
+        "heading": "Legacy LNAV structure",
+        "body": "The legacy 50-bit-per-second LNAV message is broadcast with L1 C/A and also accompanies the legacy P(Y) signal. The navigation data format is not a separate message format for C/A versus P(Y). A 30-second frame contains five 6-second subframes; each subframe has ten 30-bit words, including parity. The first two words are the telemetry (TLM) and handover word (HOW). Subframe 1 carries clock and health information, subframes 2 and 3 carry ephemeris, and subframes 4 and 5 carry almanac and other system data. Ephemeris describes an individual satellite's orbit precisely enough for near-term positioning; almanac is a less precise overview useful for locating satellites and planning acquisition."
+      },
+      {
+        "heading": "Modern civil navigation data",
+        "body": "Modernized civil signals use their own message formats rather than changing the meaning of the C/A or P(Y) legacy message. L2C carries CNAV at 25 bits per second, and L5 carries CNAV at 50 bits per second; L1C uses CNAV-2. These messages provide navigation and integrity-related information with different structures and capabilities. Exact reception depends on the satellite signal and receiver. P(Y) access remains restricted even though legacy navigation data is also broadcast on open L1 C/A."
+      }
+    ],
+    "exercise": "Draw a two-column diagram headed Ranging code and Navigation data. Place code correlation, travel-time measurement, clock corrections, ephemeris, and health in the appropriate column. Then map LNAV subframes 1 through 5 to their main contents.",
+    "quiz": {
+      "question": "In the legacy LNAV frame, which subframes contain the satellite ephemeris?",
+      "choices": [
+        "Subframes 1 and 2",
+        "Subframes 2 and 3",
+        "Subframes 4 and 5"
+      ],
+      "answer": 1,
+      "explanation": "LNAV subframes 2 and 3 carry the ephemeris. Subframe 1 contains clock and health information, while 4 and 5 carry almanac and other data."
+    }
+  },
+  {
+    "id": "gps-startup-acquisition-tracking",
+    "title": "Receiver starts, acquisition, and tracking",
+    "summary": "Understand cold, warm, and hot starts, and how receivers first acquire and then continuously track satellite signals.",
+    "sections": [
+      {
+        "heading": "Cold, warm, and hot starts",
+        "body": "A cold start has little or no usable retained assistance, such as a valid time estimate, approximate position, almanac, or current ephemerides, so the receiver must search broadly and collect needed data. A warm start retains some useful information, often time, approximate position, and almanac, but needs fresh or valid ephemerides for satellites it will use. A hot start has a recent, still-valid position, time, and ephemerides and can often reacquire quickly. Exact definitions and time limits vary by receiver; loss of stored data, elapsed time, movement, and signal conditions all affect startup."
+      },
+      {
+        "heading": "Acquisition: find the signal",
+        "body": "Acquisition searches for a satellite's code and Doppler frequency. A serial search tests code-phase and frequency hypotheses one at a time; it is conceptually simple but can require many tests. FFT-based methods use frequency-domain correlation to test many code phases efficiently, often combined with a search over Doppler bins. FFT acquisition is a computational technique, not a different GPS signal. Search strategy and speed depend on receiver hardware, algorithms, signal strength, and uncertainty in time and frequency."
+      },
+      {
+        "heading": "Tracking: stay locked",
+        "body": "After acquisition, tracking loops follow changes in code phase and carrier frequency or phase as satellite motion and receiver motion change the received signal. Delay-lock loops commonly track code timing; phase-lock or frequency-lock loops assist carrier tracking. Tracking produces ongoing measurements, including code pseudorange and often carrier phase and Doppler. Weak signals, interference, motion, and obstructions can cause loss of lock, after which acquisition may be needed again."
+      }
+    ],
+    "exercise": "Create a startup decision chart for a receiver that has been off for a short time with stored data, and for one that has moved far away after a long shutdown. Explain what retained information could speed acquisition. Compare a serial search with an FFT search in a short paragraph.",
+    "quiz": {
+      "question": "What is the main difference between acquisition and tracking?",
+      "choices": [
+        "Acquisition finds candidate code and Doppler conditions; tracking follows an acquired signal over time",
+        "Acquisition decodes the final position; tracking selects which satellites exist",
+        "Acquisition is only used for P(Y); tracking is only used for C/A"
+      ],
+      "answer": 0,
+      "explanation": "Acquisition searches for a signal, while tracking maintains synchronization and produces continuing measurements."
+    }
+  },
+  {
+    "id": "gps-errors-and-environment",
+    "title": "Position errors and the receiving environment",
+    "summary": "Identify major GPS measurement errors and explain how surroundings affect reception and positioning.",
+    "sections": [
+      {
+        "heading": "Where errors come from",
+        "body": "Satellite clock errors make broadcast timing imperfect; navigation data provides clock corrections. Ephemeris errors mean the estimated satellite orbit and position are imperfect. The ionosphere and troposphere delay signals, with different physical behavior: ionospheric delay is frequency-dependent and can be estimated with dual-frequency measurements, while tropospheric delay is largely non-dispersive at GPS frequencies and is modeled or estimated. Multipath occurs when reflected signals arrive along with or instead of the direct path. Receiver thermal noise, antenna effects, interference, and poor satellite geometry also affect measurements or the resulting solution."
+      },
+      {
+        "heading": "Environment and visibility",
+        "body": "Buildings can block satellites, reflect signals, and create severe multipath or urban-canyon geometry. Trees and foliage attenuate signals, especially when wet or dense, and may reduce the number of usable satellites. Open sky generally gives more signals and better geometry. Ordinary weather such as rain usually has a modest direct effect on GPS L-band signals compared with blockage, multipath, and ionospheric conditions; severe weather can still affect reception indirectly through wet foliage, infrastructure, or unusual propagation conditions. A displayed position can remain available while becoming less accurate."
+      },
+      {
+        "heading": "Mitigation and realistic expectations",
+        "body": "Differential GPS (DGPS) uses measurements from a reference receiver at a known location to provide corrections to nearby users. Satellite-based augmentation systems (SBAS) broadcast wide-area corrections and integrity information for supported services and regions. Receiver-based methods include using multiple frequencies, estimating atmospheric effects, rejecting unhealthy or poor-quality measurements, using good antennas and multipath-resistant placement, and combining GNSS with inertial or other sensors. More satellites can improve redundancy, but they do not automatically eliminate bias or poor geometry. Mitigation reduces some errors; it does not make every position exact."
+      }
+    ],
+    "exercise": "For an open field, a tree-lined trail, and a downtown street, predict which error sources are most important and why. Propose one practical mitigation for each setting and note one error it cannot remove.",
+    "quiz": {
+      "question": "Which environment most commonly creates strong reflected GPS signals and satellite blockage?",
+      "choices": [
+        "A clear open field",
+        "A dense urban street surrounded by tall buildings",
+        "A room with a paper map"
+      ],
+      "answer": 1,
+      "explanation": "Tall buildings can block direct signals and reflect others, producing poor geometry and multipath."
+    }
+  },
+  {
+    "id": "gps-other-gnss",
+    "title": "GPS among the global navigation systems",
+    "summary": "Compare GPS with GLONASS, Galileo, and BeiDou while recognizing both their differences and interoperability.",
+    "sections": [
+      {
+        "heading": "Separate constellations",
+        "body": "GPS is operated by the United States. GLONASS is operated by Russia, Galileo by the European Union, and BeiDou by China. Each has its own satellites, control infrastructure, signal designs, time scale, and reference conventions. Their constellations and signal details evolve over time. GLONASS historically used frequency-division multiple access for some signals, assigning different carrier frequencies to satellites; modern GLONASS also includes CDMA signals. Galileo and BeiDou broadcast multiple open and other service signals with designs distinct from GPS."
+      },
+      {
+        "heading": "Using more than one system",
+        "body": "A multi-GNSS receiver can use compatible signals from multiple constellations, potentially increasing the number and sky distribution of available satellites. Combining systems requires the receiver to account for different signal structures, satellite clocks, time scales, and coordinate reference frames. More signals can improve availability and geometry, but accuracy still depends on measurement quality, obstructions, atmospheric effects, and receiver implementation."
+      },
+      {
+        "heading": "A useful comparison",
+        "body": "When comparing systems, ask who operates the constellation, which frequencies and signal families are available, what services are open or restricted, and how the satellites are distributed. Do not assume that one system is always more accurate than another in every setting. This lesson focuses on GPS; the other constellations are included to explain the broader GNSS environment."
+      }
+    ],
+    "exercise": "Build a comparison chart for GPS, GLONASS, Galileo, and BeiDou with operator, one signal or design distinction, and one reason a receiver might use multiple constellations. Verify that your chart does not treat all systems as identical.",
+    "quiz": {
+      "question": "What is a common potential benefit of a receiver using multiple GNSS constellations?",
+      "choices": [
+        "It can have more satellites available and potentially better sky geometry",
+        "It no longer needs to correct receiver clock error",
+        "It removes all atmospheric and multipath effects"
+      ],
+      "answer": 0,
+      "explanation": "Additional usable satellites can improve availability and geometry, but they do not remove clock, atmospheric, or multipath errors."
+    }
+  },
+  {
+    "id": "gps-applications-and-future",
+    "title": "GPS applications and future directions",
+    "summary": "Connect positioning and precise timing to everyday and critical applications, then consider ongoing GPS modernization.",
+    "sections": [
+      {
+        "heading": "Position, navigation, and timing",
+        "body": "GPS supports navigation in phones, cars, aircraft, ships, and outdoor equipment. Surveyors use it for mapping and precise geodesy, while agriculture and construction use positioning to guide equipment. GPS also provides timing: communications networks, power systems, financial systems, and scientific instruments can synchronize clocks using satellite signals. Timing applications may use GPS even when they do not display a location."
+      },
+      {
+        "heading": "Reliability and responsible use",
+        "body": "GPS is powerful but depends on receiving weak signals and on correct satellite and receiver data. Critical users may combine GPS with other GNSS, terrestrial timing, inertial sensors, local reference stations, or monitoring systems. They assess integrity and failure modes rather than treating a position as guaranteed. Indoor use, interference, jamming, spoofing, equipment faults, and outages can disrupt service."
+      },
+      {
+        "heading": "Modernization and what may come next",
+        "body": "GPS modernization is an ongoing process that includes newer civil signals such as L2C, L5, and L1C on supported satellites, as well as improvements to satellites, ground control, and receiver technology. Future benefits may include more robust measurements, improved availability, and stronger support for integrity and precise timing as deployments and services mature. Actual performance depends on completed deployments, receiver adoption, environment, and policy; future improvements are not guaranteed and should not be described as features already available everywhere."
+      }
+    ],
+    "exercise": "Choose a navigation or timing application. Identify the information it needs, two ways GPS helps, one consequence of a bad or unavailable signal, and one backup or complementary technology that could reduce risk.",
+    "quiz": {
+      "question": "Which statement best describes the role of GPS in timing?",
+      "choices": [
+        "GPS is useful only when a receiver needs a map position",
+        "GPS signals can provide precise time references for systems that do not display location",
+        "GPS timing eliminates the need for backup clocks in critical systems"
+      ],
+      "answer": 1,
+      "explanation": "Many systems use GPS-derived timing for synchronization without using a displayed position, and critical systems still plan for outages."
+    }
+  }
+]

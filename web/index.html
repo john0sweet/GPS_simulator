@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GPS Lab | Explore positioning</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-icon" aria-hidden="true">◎</span><span>GPS <strong>LAB</strong></span></div>
+    <nav aria-label="Main navigation">
+      <button class="nav-button active" data-tab="simulator" aria-current="page">Simulator</button>
+      <button class="nav-button" data-tab="learn">Learn &amp; practise</button>
+    </nav>
+    <span class="header-note">An interactive teaching tool</span>
+  </header>
+  <main>
+    <section id="simulator" class="page">
+      <div class="intro"><div><p class="eyebrow">EXPLORE THE SYSTEM</p><h1>See how GPS finds you.</h1><p>Change the conditions, follow the signals, and discover what shapes a position fix.</p></div><div class="intro-tag"><span class="status-dot"></span> SYNTHETIC GPS MODEL</div></div>
+      <div class="layout">
+        <aside class="card controls" aria-label="Scenario controls">
+          <div class="card-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2>Simulation setup</h2></div><span class="step-number">01</span></div>
+          <label for="environment">Environment</label>
+          <select id="environment"><option value="open">Open sky</option><option value="urban">Urban canyon</option><option value="trees">Tree cover</option></select>
+          <div class="field-pair"><div><label for="latitude_deg">Latitude <span>°</span></label><input id="latitude_deg" type="number" min="-90" max="90" step="any" value="51.5"></div><div><label for="longitude_deg">Longitude <span>°</span></label><input id="longitude_deg" type="number" min="-180" max="180" step="any" value="-0.1"></div></div>
+          <label for="altitude_m">Altitude <span>metres</span></label><input id="altitude_m" type="number" min="-500" max="100000" step="any" value="0">
+          <label for="satellite_count">Satellites <output id="satellite_count_value">8</output></label><input id="satellite_count" type="range" min="4" max="12" value="8">
+          <label for="noise_scale">Error strength <output id="noise_scale_value">1.0×</output></label><input id="noise_scale" type="range" min="0" max="3" step="0.1" value="1">
+          <label for="clock_bias_m">Receiver clock bias <span>metres</span></label><input id="clock_bias_m" type="number" min="-100000" max="100000" step="any" value="120">
+          <label for="correction">Error mitigation</label><select id="correction"><option value="none">None</option><option value="dgps">DGPS (illustrative)</option><option value="sbas">SBAS (illustrative)</option></select>
+          <label for="seed">Random seed</label><input id="seed" type="number" min="0" max="2147483647" step="1" value="42">
+          <button id="run" class="primary">Run simulation <span>↗</span></button>
+          <div class="file-actions"><button id="save">Save scenario</button><button id="load">Load scenario</button><input id="scenario-file" type="file" accept=".json,application/json" hidden></div>
+          <p class="small">The same seed makes comparisons repeatable. This is a simplified teaching model, not a navigation receiver.</p>
+        </aside>
+        <div class="main-column">
+          <div class="metric-row" aria-live="polite">
+            <div class="card metric"><span>POSITION ERROR</span><strong id="metric-error">—</strong><small>distance from true position</small></div>
+            <div class="card metric"><span>SATELLITES USED</span><strong id="metric-sats">—</strong><small>in this synthetic view</small></div>
+            <div class="card metric"><span>SOLVED CLOCK BIAS</span><strong id="metric-clock">—</strong><small>receiver clock, metres</small></div>
+          </div>
+          <div class="card visual-card">
+            <div class="card-heading"><div><p class="eyebrow">POSITIONING GEOMETRY</p><h2>Signals in space</h2><p class="muted">Synthetic satellite positions and paths to the receiver.</p></div><span class="step-number">02</span></div>
+            <canvas id="space" width="1000" height="510" aria-label="Schematic Earth, satellite positions and signal paths">Your browser does not support canvas.</canvas>
+            <div class="legend"><span><i class="legend-sat"></i> Satellite</span><span><i class="legend-receiver"></i> True receiver</span><span><i class="legend-signal"></i> Signal path</span><span>Not to scale</span></div>
+            <p id="position-detail" class="position-detail" aria-live="polite"></p>
+          </div>
+          <div id="feedback" class="feedback" role="status">Preparing your simulation…</div>
+          <div class="card table-card"><div class="card-heading"><div><p class="eyebrow">MEASUREMENT DETAILS</p><h2>Satellite observations</h2><p class="muted">Pseudorange includes clock bias and simulated errors.</p></div><button id="export" class="secondary">Export CSV ↓</button></div><div class="table-wrap"><table><thead><tr><th>Satellite</th><th>Elevation</th><th>Azimuth</th><th>Signal</th><th>Pseudorange</th><th>Error contributions</th></tr></thead><tbody id="satellite-rows"></tbody></table></div></div>
+        </div>
+      </div>
+    </section>
+    <section id="learn" class="page" hidden>
+      <div class="intro"><div><p class="eyebrow">BUILD YOUR UNDERSTANDING</p><h1>Learn at your own pace.</h1><p>Explore the concepts, try an exercise, and check what you know.</p></div></div>
+      <div class="learn-layout"><aside class="card lesson-list"><p class="eyebrow">LESSON GUIDE</p><div id="lesson-nav"></div></aside><article class="card lesson-content" id="lesson-content"><p>Loading lessons…</p></article></div>
+    </section>
+  </main>
+  <footer>GPS Lab <span>•</span> An educational approximation, not for navigation or safety-critical use.</footer>
+</body>
+</html>

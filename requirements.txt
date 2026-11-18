@@ -1,0 +1,52 @@
+Outline requirement
+A GPS simulator that assists in teaching the basic concepts of the operation of GPS (specifically the US GPS system, excluding other global navigation satellite systems except where specifically requested).
+It should allow users to simulate GPS signals, visualize satellite positions, and understand how GPS receivers calculate their location.
+The simulator should provide interactive tutorials and exercises to reinforce learning concepts.
+
+The simulator should support different GPS scenarios, such as urban environments, open fields, and challenging signal conditions.
+It should allow users to configure satellite constellations, signal strengths, and environmental factors to observe their impact on GPS accuracy.
+The simulator should provide real-time feedback on the accuracy of the calculated positions and highlight potential sources of errors.
+It should include visualization tools to display satellite orbits, signal paths, and the user's calculated position in a clear and intuitive manner.
+The simulator should allow users to save and load simulation scenarios for repeated practice and experimentation.
+It should provide detailed explanations and guidance on the underlying GPS principles and calculations to enhance the learning experience.
+The simulator should be user-friendly, with an intuitive interface that allows users of varying expertise levels to easily navigate and utilize its features.
+It should support exporting simulation data for further analysis and research purposes.
+The simulator should be usable on Windows.
+
+The system should have specific features to highlight:
+The ground, space and user segments of GPS, their locations and their functions
+The basic principles of trilateration used in GPS to determine positions
+The requirement to solve both four unknowns (three position coordinates and the receiver clock bias) in GPS positioning calculations
+The frequencies used by GPS signals and their makeup, including L1, L2, and L5 bands.
+The codes used in GPS signals, such as the C/A code and P(Y) code
+The types of start available to a GPS (cold, warm and hot) and their characteristics and requirements.
+The process of acquiring and tracking GPS signals by a receiver. For acquisition empahsis should be given to both serial and modern FFT techinques.
+The content and structure of GPS ranging and navigation messages for both C/A and P(Y) codes
+The major errors of a GPS positioning system, including satellite clock errors, ephemeris errors, ionospheric and tropospheric delays, multipath effects, and receiver noise.
+The methods for mitigating GPS errors, such as differential GPS (DGPS), satellite-based augmentation systems (SBAS), and receiver-based techniques.
+The impact of environmental factors, such as buildings, trees, and weather conditions, on GPS signal reception and positioning accuracy.
+The basic details and differences between GPS and the other GNSS systems, such as GLONASS, Galileo, and BeiDou.
+The role and importance of GPS in modern navigation and timing applications.
+The future developments and advancements expected in GPS technology and their potential impact on navigation and timing applications.
+
+Detailed requirements and initial implementation
+================================================
+This is a local, browser-based Python application, usable on Windows with no third-party Python packages. The server binds to loopback only. The original outline above remains the product direction; the distinctions below prevent the first teaching model from being mistaken for a full GPS receiver.
+
+Simulator
+- The user can set latitude, longitude, altitude, the number of synthetic satellites, environment, error strength, receiver clock bias, correction mode, and a random seed. Changes recalculate the scenario; a fixed seed enables repeatable comparisons.
+- The model generates synthetic satellite positions and pseudoranges, including independently reported illustrative error contributions, and estimates three-dimensional receiver position and clock bias. It reports position error relative to simulated truth, residuals, observations, and an explicit no-fix reason where a solution is unavailable.
+- The interface displays satellite geometry and signal paths in a receiver-centred schematic, with observation details. The schematic is not an actual orbit track or a geographically accurate map.
+- Open sky, urban and tree-cover environments illustrate differing error and reception conditions. A seeded simplified obstruction model can remove satellites, causing a no-fix result. Signal strength is illustrative and does not weight the positioning solution. DGPS and SBAS options reduce selected error contributions by fixed factors; they are not operational implementations or integrity services.
+- Scenarios can be exported to and imported from versioned JSON files. Observations and simulated error contributions can be exported as CSV. Imports must be validated and errors shown to the user.
+- This model is for education, not actual navigation, safety-critical use, prediction of GPS accuracy, or generation or transmission of real radio signals.
+
+Teaching and study
+- The application provides explanations, exercises, and self-check questions with feedback for classroom or independent use. The content covers the topics in the outline, including GPS segments, four-unknown positioning, signals and navigation data, start types, acquisition and tracking, error sources and mitigation, other GNSS, applications, and modernization.
+- The initial implementation teaches but does not numerically simulate acquisition, tracking, signal waveforms, navigation message decoding, cold/warm/hot start times, real satellite orbits, or non-GPS constellations.
+
+Future work
+- Add physically grounded orbital propagation and time-dependent sky/ground-track views, configurable individual satellites and signal strengths, realistic satellite visibility and signal loss, and more detailed environmental models.
+- Add interactive signal and receiver experiments, including serial and FFT acquisition, tracking, start types, signal codes and navigation-message structure; extend exercise feedback and teacher-led workflows.
+- Refine corrections and data exports with documented assumptions, uncertainty, and comparison against trusted reference cases. Consider additional constellations only when explicitly required.
+
