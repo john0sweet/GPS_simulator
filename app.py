@@ -42,8 +42,11 @@ class Handler(BaseHTTPRequestHandler):
         files = {
             "/": "index.html",
             "/app.js": "app.js",
+            "/experiments.js": "experiments.js",
+            "/labs.js": "labs.js",
             "/simulator.js": "simulator.js",
             "/style.css": "style.css",
+            "/teaching.css": "teaching.css",
         }
         filename = files.get(path)
         if filename is None:

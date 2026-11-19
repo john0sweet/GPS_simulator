@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {simulate} from "../web/simulator.js";
+import {orbitPoint} from "../web/experiments.js";
 
 test("seeded simulation preserves the current Python model output", () => {
   const result = simulate({seed: 42});
@@ -55,7 +56,80 @@ test("invalid scenarios are rejected", () => {
     {noise_scale: Number.NaN},
     {environment: []},
     {extra: 1},
+    {satellite_overrides: {G01: {enabled: "false"}}},
+    {satellite_overrides: {G01: {azimuth_deg: 360}}},
+    {satellite_overrides: {G01: {elevation_deg: 4}}},
+    {satellite_overrides: {G01: {attenuation_db: 31}}},
+    {satellite_overrides: {G25: {enabled: false}}},
+    {weather: "rain"},
+    {averaging: "average0"},
+    {geometry_mode: "invalid"},
+    {orbit_time_h: 25},
   ]) {
     assert.throws(() => simulate(config));
+  }
+});
+
+test("individual satellite settings affect geometry, signal and availability", () => {
+  const baseline = simulate({seed: 42, satellite_count: 4});
+  const modified = simulate({
+    seed: 42, satellite_count: 4,
+    satellite_overrides: {G01: {azimuth_deg: 120, elevation_deg: 45, attenuation_db: 20}},
+  });
+  assert.equal(modified.satellites[0].azimuth_deg, 120);
+  assert.equal(modified.satellites[0].elevation_deg, 45);
+  assert.ok(Math.abs(modified.satellites[0].errors_m.receiver_noise - baseline.satellites[0].errors_m.receiver_noise * 10) < 1e-12);
+  assert.notDeepEqual(modified.satellites[0].position_ecef_m, baseline.satellites[0].position_ecef_m);
+  assert.deepEqual(modified.satellites[1], baseline.satellites[1]);
+  const disabled = simulate({seed: 42, satellite_count: 4, satellite_overrides: {G01: {enabled: false}}});
+  assert.equal(disabled.satellites.length, 3);
+  assert.equal(disabled.satellite_catalog[0].enabled, false);
+  assert.equal(disabled.solution, null);
+});
+
+test("coincident satellite directions report unsuitable geometry", () => {
+  const satellite_overrides = Object.fromEntries(
+    ["G01", "G02", "G03", "G04"].map((id) => [id, {azimuth_deg: 90, elevation_deg: 45}]),
+  );
+  const result = simulate({satellite_count: 4, satellite_overrides});
+  assert.equal(result.solution, null);
+  assert.match(result.error, /singular/i);
+});
+
+test("synthetic azimuths are normalized even when initial jitter is negative", () => {
+  const result = simulate({seed: 1});
+  assert.ok(result.satellites.every((satellite) => satellite.azimuth_deg >= 0 && satellite.azimuth_deg < 360));
+});
+
+test("weather and averaging adjust only their stated measurement contributions", () => {
+  const normal = simulate({seed: 42});
+  const wet = simulate({seed: 42, weather: "wet"});
+  const averaged = simulate({seed: 42, averaging: "average10"});
+  for (let i = 0; i < normal.satellites.length; i++) {
+    const original = normal.satellites[i].errors_m;
+    assert.ok(Math.abs(wet.satellites[i].errors_m.troposphere - original.troposphere * 1.5) < 1e-12);
+    assert.ok(Math.abs(averaged.satellites[i].errors_m.receiver_noise - original.receiver_noise / Math.sqrt(10)) < 1e-12);
+    assert.equal(averaged.satellites[i].errors_m.multipath, original.multipath);
+  }
+});
+
+test("moving constellation changes visible positions with time", () => {
+  const start = simulate({geometry_mode: "orbit", orbit_time_h: 0, satellite_count: 12, noise_scale: 0});
+  const later = simulate({geometry_mode: "orbit", orbit_time_h: 4, satellite_count: 12, noise_scale: 0});
+  assert.ok(start.satellites.length >= 4);
+  assert.ok(start.solution.position_error_m < 0.001);
+  assert.ok(start.satellites.every((satellite) => satellite.elevation_deg >= 5));
+  assert.notDeepEqual(start.satellite_catalog, later.satellite_catalog);
+  assert.equal(new Set(start.satellite_catalog.map((satellite) => satellite.id)).size, start.satellite_catalog.length);
+  for (const [result, time] of [[start, 0], [later, 4]]) {
+    for (const satellite of result.satellites) {
+      const index = Number(satellite.id.slice(1)) - 1;
+      const track = orbitPoint(time, Math.floor(index / 4) * 60, index % 4);
+      const [x, y, z] = satellite.position_ecef_m;
+      const latitude = Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI;
+      const longitude = Math.atan2(y, x) * 180 / Math.PI;
+      assert.ok(Math.abs(track.latitude - latitude) < 1e-8);
+      assert.ok(Math.abs(track.longitude - longitude) < 1e-8);
+    }
   }
 });

@@ -31,22 +31,24 @@ The future developments and advancements expected in GPS technology and their po
 
 Detailed requirements and initial implementation
 ================================================
-This is a local, browser-based Python application, usable on Windows with no third-party Python packages. The server binds to loopback only. The original outline above remains the product direction; the distinctions below prevent the first teaching model from being mistaken for a full GPS receiver.
+This is a browser-based static application, deployable on GitHub Pages and usable on Windows. The optional Python preview server binds to loopback only. The original outline above remains the product direction; the distinctions below prevent the teaching model from being mistaken for a full GPS receiver.
 
 Simulator
 - The user can set latitude, longitude, altitude, the number of synthetic satellites, environment, error strength, receiver clock bias, correction mode, and a random seed. Changes recalculate the scenario; a fixed seed enables repeatable comparisons.
+- The user can adjust individual synthetic satellite azimuth, elevation and signal attenuation, or exclude a satellite. An optional idealized moving 24-satellite circular constellation provides time-dependent visibility above a 5° elevation mask. The wet-atmosphere and receiver-averaging settings are illustrative multipliers, not a weather or time-series model.
 - The model generates synthetic satellite positions and pseudoranges, including independently reported illustrative error contributions, and estimates three-dimensional receiver position and clock bias. It reports position error relative to simulated truth, residuals, observations, and an explicit no-fix reason where a solution is unavailable.
-- The interface displays satellite geometry and signal paths in a receiver-centred schematic, with observation details. The schematic is not an actual orbit track or a geographically accurate map.
-- Open sky, urban and tree-cover environments illustrate differing error and reception conditions. A seeded simplified obstruction model can remove satellites, causing a no-fix result. Signal strength is illustrative and does not weight the positioning solution. DGPS and SBAS options reduce selected error contributions by fixed factors; they are not operational implementations or integrity services.
+- The interface displays satellite geometry and signal paths in a receiver-centred schematic, a polar azimuth/elevation sky plot, a local horizontal truth-versus-estimate plot, and observation details. The schematic is not an actual orbit track or a geographically accurate map.
+- Open sky, urban and tree-cover environments illustrate differing error and reception conditions. A seeded simplified obstruction model can remove satellites, causing a no-fix result. Manual signal attenuation increases receiver noise but does not weight the positioning solution or model loss of lock. DGPS and SBAS options reduce selected error contributions by fixed factors; they are not operational implementations or integrity services.
 - Scenarios can be exported to and imported from versioned JSON files. Observations and simulated error contributions can be exported as CSV. Imports must be validated and errors shown to the user.
 - This model is for education, not actual navigation, safety-critical use, prediction of GPS accuracy, or generation or transmission of real radio signals.
 
 Teaching and study
 - The application provides explanations, exercises, and self-check questions with feedback for classroom or independent use. The content covers the topics in the outline, including GPS segments, four-unknown positioning, signals and navigation data, start types, acquisition and tracking, error sources and mitigation, other GNSS, applications, and modernization.
-- The initial implementation teaches but does not numerically simulate acquisition, tracking, signal waveforms, navigation message decoding, cold/warm/hot start times, real satellite orbits, or non-GPS constellations.
+- Guided scenarios provide predictions, controls and saved baseline comparisons. A 2D ranging exercise demonstrates common clock bias; an acquisition exercise correlates generated GPS L1 C/A codes for PRNs 1–5 using serial and FFT searches; a simple early–late loop illustrates code-phase tracking; an idealized circular orbit diagram shows a ground track. Selectable explanations cover system segments, frequencies, starts and legacy navigation-message contents.
+- The acquisition exercise uses one complex sample per chip, deterministic interference and a selectable single Doppler hypothesis; it does not model RF, carrier tracking or navigation data. The tracking exercise is a simplified triangular-peak loop, not a full receiver. The ground-track diagram can be set to the selected idealized satellite and time but is not automatically synchronized, and the constellation is not based on real ephemerides. Startup types are conceptual, not timed simulations.
 
 Future work
-- Add physically grounded orbital propagation and time-dependent sky/ground-track views, configurable individual satellites and signal strengths, realistic satellite visibility and signal loss, and more detailed environmental models.
-- Add interactive signal and receiver experiments, including serial and FFT acquisition, tracking, start types, signal codes and navigation-message structure; extend exercise feedback and teacher-led workflows.
+- Connect ephemeris-based orbital propagation to continuously synchronized sky and ground-track views, and add realistic satellite visibility, signal loss and environmental models.
+- Extend the signal and receiver experiments with automatic Doppler search, realistic tracking loops, timed startup types and navigation-message decoding; extend exercise feedback and teacher-led workflows.
 - Refine corrections and data exports with documented assumptions, uncertainty, and comparison against trusted reference cases. Consider additional constellations only when explicitly required.
 

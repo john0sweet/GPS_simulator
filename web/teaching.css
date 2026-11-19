@@ -1,0 +1,53 @@
+.investigations{padding:24px;margin-bottom:20px}
+.investigations .card-heading{margin-bottom:14px}
+.investigation-buttons,.comparison-actions{display:flex;flex-wrap:wrap;gap:8px}
+.investigation-button{border:1px solid #d6e2f5;border-radius:7px;background:#f7faff;color:#405b83;font-size:12px;font-weight:700;padding:10px 12px}
+.investigation-button:hover,.investigation-button.active{background:#e8f0ff;border-color:#94b4ff;color:#1949c9}
+#investigation-guide{color:#40516b;font-size:14px;line-height:1.55;margin-top:18px}
+#investigation-guide h3{margin:0;color:#142138;font-size:16px}
+#investigation-guide p{margin:8px 0}
+#investigation-guide details{color:#355a99}
+#investigation-guide summary{cursor:pointer;font-weight:700}
+.teaching-card{padding:24px;margin:16px 0}
+.teaching-card>p:not(.eyebrow):not(.small){color:#52637c;font-size:13px;line-height:1.6}
+#result-explanation p{font-size:13px;line-height:1.6;color:#52637c;margin:12px 0}
+.comparison-actions{margin-top:16px}
+.comparison-actions .secondary{flex:0 1 auto;padding:10px 12px}
+.comparison-actions button:disabled{opacity:.5;cursor:not-allowed}
+.comparison{margin-top:14px;padding:12px 14px;border-radius:7px;background:#f4f7ff;color:#425b80;font-size:13px;line-height:1.6}
+.position-heading{font-size:14px;color:#40516b;margin:22px 0 10px}
+.visual-card #sky-canvas{max-width:600px;margin:auto}
+.tuning-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
+.tuning-grid label,.experiment-controls label{font-size:12px;color:#43516a;font-weight:700;line-height:1.5}
+.tuning-grid input:not([type=checkbox]){width:100%;height:39px;border:1px solid #dfe6ef;border-radius:6px;padding:0 10px;background:#fbfcfe;color:#263851}
+.tuning-grid select{margin-top:5px}
+.tuning-grid input:not([type=checkbox]){margin-top:5px}
+.checkbox-label{display:flex;align-items:center;gap:8px;grid-column:1/-1}
+.experiment{margin-top:24px}
+.experiment-layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(230px,1fr);gap:24px;align-items:start;margin-top:20px}
+.experiment canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0b1831}
+.experiment-controls label{display:flex;justify-content:space-between;margin:0 0 6px}
+.experiment-controls .range-option{justify-content:flex-start;align-items:center;gap:8px;margin:12px 0}
+.range-answer{font-size:13px;line-height:1.6;color:#425b80;margin-top:12px}
+.experiment-controls input[type=range]{width:100%;accent-color:var(--blue);margin:0 0 16px}
+.experiment-controls select{margin-bottom:4px}
+.experiment-controls .secondary{margin-right:8px}
+.signal-settings{min-width:0;border:1px solid #dfe6ef;border-radius:8px;padding:12px 14px;margin:0 0 16px}
+.signal-settings legend{padding:0 5px;color:#243954;font-size:13px;font-weight:700}
+.signal-settings .small{margin:0 0 12px;color:#52637c}
+.signal-settings input[type=range]:last-child{margin-bottom:0}
+.signal-settings input[type=number]{width:100%;height:39px;border:1px solid #dfe6ef;border-radius:6px;padding:0 10px;background:#fbfcfe;color:#263851}
+.signal-phase-error{color:#a64038;font-size:12px;line-height:1.5;margin:6px 0}
+.signal-settings select{margin-bottom:16px}
+.signal-legend{display:flex;flex-wrap:wrap;gap:6px 16px;color:#52637c;font-size:11px;line-height:1.5}
+.signal-legend i{display:inline-block;width:12px;height:3px;margin:0 5px 3px 0}
+.signal-legend .local-marker{background:#5de1b6}.signal-legend .truth-marker{background:#8aacff}.signal-legend .peak-marker{background:#ffcb77}
+.signal-chart-heading{font-size:14px;color:#40516b;margin:20px 0 10px}
+.signal-alignment{color:#425b80;font-size:12px;line-height:1.5;margin:8px 0 0}
+.reference-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.reference-grid>div{background:#f4f7ff;border-radius:8px;padding:14px}
+.reference-grid label{display:block;color:#43516a;font-size:12px;font-weight:700;margin-bottom:8px}
+.reference-result{font-size:13px;line-height:1.55;color:#52637c;margin-bottom:0}
+@media(max-width:850px){.tuning-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:850px){.reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.experiment-layout{grid-template-columns:1fr}.investigations,.teaching-card{padding:18px}.tuning-grid,.reference-grid{grid-template-columns:1fr 1fr}.experiment-controls .feedback{margin-top:8px}}

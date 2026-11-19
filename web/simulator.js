@@ -6,11 +6,16 @@ const DEFAULTS = Object.freeze({
   longitude_deg: -0.1,
   altitude_m: 0.0,
   satellite_count: 8,
+  geometry_mode: "synthetic",
+  orbit_time_h: 0,
   environment: "open",
+  weather: "clear",
   noise_scale: 1.0,
+  averaging: "single",
   clock_bias_m: 120.0,
   seed: 42,
   correction: "none",
+  satellite_overrides: {},
 });
 
 class PythonRandom {
@@ -125,6 +130,7 @@ function validate(config) {
     longitude_deg: [-180, 180],
     altitude_m: [-500, 100000],
     satellite_count: [4, 12],
+    orbit_time_h: [0, 24],
     noise_scale: [0, 3],
     clock_bias_m: [-100000, 100000],
     seed: [0, 2147483647],
@@ -144,8 +150,40 @@ function validate(config) {
   if (!["open", "urban", "trees"].includes(values.environment)) {
     throw new Error("environment must be open, urban, or trees.");
   }
+  if (!["synthetic", "orbit"].includes(values.geometry_mode)) {
+    throw new Error("geometry_mode must be synthetic or orbit.");
+  }
   if (!["none", "dgps", "sbas"].includes(values.correction)) {
     throw new Error("correction must be none, dgps, or sbas.");
+  }
+  if (!["clear", "wet"].includes(values.weather)) {
+    throw new Error("weather must be clear or wet.");
+  }
+  if (!["single", "average10"].includes(values.averaging)) {
+    throw new Error("averaging must be single or average10.");
+  }
+  const overrides = values.satellite_overrides;
+  if (overrides === null || typeof overrides !== "object" || Array.isArray(overrides)) {
+    throw new Error("satellite_overrides must be an object.");
+  }
+  for (const [id, settings] of Object.entries(overrides)) {
+    if (!/^G(0[1-9]|1[0-9]|2[0-4])$/.test(id) || settings === null ||
+        typeof settings !== "object" || Array.isArray(settings)) {
+      throw new Error(`Invalid satellite settings: ${id}.`);
+    }
+    for (const [key, value] of Object.entries(settings)) {
+      if (key === "enabled") {
+        if (typeof value !== "boolean") throw new Error(`${id} enabled must be true or false.`);
+      } else {
+        const bounds = {azimuth_deg: [0, 360], elevation_deg: [5, 90], attenuation_db: [0, 30]};
+        const limits = Object.hasOwn(bounds, key) ? bounds[key] : null;
+        if (!limits || typeof value !== "number" || !Number.isFinite(value) ||
+            value < limits[0] || value > limits[1] ||
+            (key === "azimuth_deg" && value === 360)) {
+          throw new Error(`Invalid ${id} setting: ${key}.`);
+        }
+      }
+    }
   }
   return values;
 }
@@ -194,6 +232,8 @@ function norm(vector) {
   return Math.sqrt(vector.reduce((sum, component) => sum + component * component, 0));
 }
 
+class PositionError extends Error {}
+
 function linearSolve(matrix, right) {
   const rows = matrix.map((row, index) => [...row, right[index]]);
   for (let column = 0; column < 4; column++) {
@@ -202,7 +242,7 @@ function linearSolve(matrix, right) {
       if (Math.abs(rows[index][column]) > Math.abs(rows[pivot][column])) pivot = index;
     }
     if (Math.abs(rows[pivot][column]) < 1e-12) {
-      throw new Error("Satellite geometry is singular.");
+      throw new PositionError("Satellite geometry is singular.");
     }
     [rows[column], rows[pivot]] = [rows[pivot], rows[column]];
     const divisor = rows[column][column];
@@ -220,7 +260,7 @@ function linearSolve(matrix, right) {
 
 function solvePosition(satellites) {
   if (satellites.length < 4) {
-    throw new Error("At least four received satellites are needed.");
+    throw new PositionError("At least four received satellites are needed.");
   }
   let estimate = [0, 0, 0, 0];
   for (let iteration = 0; iteration < 30; iteration++) {
@@ -229,7 +269,7 @@ function solvePosition(satellites) {
     for (const satellite of satellites) {
       const delta = estimate.slice(0, 3).map((value, index) => value - satellite.position_ecef_m[index]);
       const distance = norm(delta);
-      if (distance < 1) throw new Error("Receiver estimate coincides with a satellite.");
+      if (distance < 1) throw new PositionError("Receiver estimate coincides with a satellite.");
       const row = [...delta.map((component) => component / distance), 1];
       const residual = satellite.pseudorange_m - distance - estimate[3];
       for (let i = 0; i < 4; i++) {
@@ -239,10 +279,10 @@ function solvePosition(satellites) {
     }
     const update = linearSolve(normal, right);
     estimate = estimate.map((value, index) => value + update[index]);
-    if (!estimate.every(Number.isFinite)) throw new Error("Position solution diverged.");
+    if (!estimate.every(Number.isFinite)) throw new PositionError("Position solution diverged.");
     if (Math.max(...update.map(Math.abs)) < 0.0001) return estimate;
   }
-  throw new Error("Position solution did not converge.");
+  throw new PositionError("Position solution did not converge.");
 }
 
 function satellitePosition(receiver, latitude, longitude, azimuth, elevation) {
@@ -263,6 +303,35 @@ function satellitePosition(receiver, latitude, longitude, azimuth, elevation) {
   return receiver.map((value, index) => value + distance * direction[index]);
 }
 
+function orbitSky(receiver, latitude, longitude, time) {
+  const lat = latitude * Math.PI / 180, lon = longitude * Math.PI / 180;
+  const inclination = 55 * Math.PI / 180;
+  const rotation = 2 * Math.PI * time / 23.934;
+  const orbitalAngle = 2 * Math.PI * time / 11.967;
+  const candidates = [];
+  for (let plane = 0; plane < 6; plane++) {
+    for (let slot = 0; slot < 4; slot++) {
+      const ascendingNode = plane * Math.PI / 3 - rotation;
+      const argument = orbitalAngle + slot * Math.PI / 2 + (plane % 2) * Math.PI / 4;
+      const x = ORBIT_RADIUS * (Math.cos(ascendingNode) * Math.cos(argument) - Math.sin(ascendingNode) * Math.sin(argument) * Math.cos(inclination));
+      const y = ORBIT_RADIUS * (Math.sin(ascendingNode) * Math.cos(argument) + Math.cos(ascendingNode) * Math.sin(argument) * Math.cos(inclination));
+      const z = ORBIT_RADIUS * Math.sin(argument) * Math.sin(inclination);
+      const delta = [x - receiver[0], y - receiver[1], z - receiver[2]];
+      const east = -Math.sin(lon) * delta[0] + Math.cos(lon) * delta[1];
+      const north = -Math.sin(lat) * Math.cos(lon) * delta[0] - Math.sin(lat) * Math.sin(lon) * delta[1] + Math.cos(lat) * delta[2];
+      const up = Math.cos(lat) * Math.cos(lon) * delta[0] + Math.cos(lat) * Math.sin(lon) * delta[1] + Math.sin(lat) * delta[2];
+      const elevation = Math.atan2(up, Math.hypot(east, north)) * 180 / Math.PI;
+      const azimuth = (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+      if (elevation >= 5) candidates.push({
+        id: `G${String(plane * 4 + slot + 1).padStart(2, "0")}`,
+        azimuth, elevation,
+      });
+    }
+  }
+  candidates.sort((a, b) => b.elevation - a.elevation);
+  return candidates;
+}
+
 export function simulate(config) {
   const values = validate(config);
   const random = new PythonRandom(values.seed);
@@ -273,11 +342,22 @@ export function simulate(config) {
   const correction = {none: 1, dgps: 0.3, sbas: 0.5}[values.correction];
   const elevations = [73, 24, 43, 17, 58, 31, 48, 21, 64, 37, 52, 27];
   const satellites = [];
+  const satelliteCatalog = [];
+  const orbitCandidates = values.geometry_mode === "orbit"
+    ? orbitSky(receiver, values.latitude_deg, values.longitude_deg, values.orbit_time_h).slice(0, values.satellite_count)
+    : null;
   let blocked = 0;
+  let disabled = 0;
 
-  for (let index = 0; index < values.satellite_count; index++) {
-    const azimuth = (index * 360 / values.satellite_count + random.uniform(-5, 5)) % 360;
-    const elevation = elevations[index] + random.uniform(-3, 3);
+  for (let index = 0; index < (orbitCandidates ? orbitCandidates.length : values.satellite_count); index++) {
+    const candidate = orbitCandidates ? orbitCandidates[index] : null;
+    const id = candidate ? candidate.id : `G${String(index + 1).padStart(2, "0")}`;
+    const settings = values.satellite_overrides[id] || {};
+    let generatedAzimuth = (index * 360 / values.satellite_count + random.uniform(-5, 5)) % 360;
+    if (generatedAzimuth < 0) generatedAzimuth += 360;
+    const generatedElevation = elevations[index] + random.uniform(-3, 3);
+    const azimuth = settings.azimuth_deg ?? (candidate ? candidate.azimuth : generatedAzimuth);
+    const elevation = settings.elevation_deg ?? (candidate ? candidate.elevation : generatedElevation);
     const position = satellitePosition(
       receiver, values.latitude_deg, values.longitude_deg, azimuth, elevation,
     );
@@ -286,10 +366,22 @@ export function simulate(config) {
     const ephemeris = random.gauss(0, 1.5) * values.noise_scale;
     const mapping = 1 / Math.max(Math.sin(elevation * Math.PI / 180), 0.2);
     const ionosphere = random.uniform(2, 4) * mapping * values.noise_scale;
-    const troposphere = random.uniform(1, 2) * mapping * values.noise_scale;
+    const troposphere = random.uniform(1, 2) * mapping * values.noise_scale * (values.weather === "wet" ? 1.5 : 1);
     const multipath = random.gauss(0, multipathScale) * values.noise_scale;
-    const receiverNoise = random.gauss(0, 1) * values.noise_scale;
-    if (blockedDraw < blockedProbability) {
+    const receiverNoise = random.gauss(0, 1) * values.noise_scale * 10 ** ((settings.attenuation_db ?? 0) / 20) / (values.averaging === "average10" ? Math.sqrt(10) : 1);
+    const isBlocked = blockedDraw < blockedProbability;
+    const isEnabled = settings.enabled !== false;
+    const signal = 37 + 12 * Math.sin(elevation * Math.PI / 180) - signalLoss - (settings.attenuation_db ?? 0);
+    satelliteCatalog.push({
+      id, azimuth_deg: azimuth, elevation_deg: elevation,
+      signal_dbhz: signal, blocked: isBlocked, enabled: isEnabled,
+      attenuation_db: settings.attenuation_db ?? 0,
+    });
+    if (!isEnabled) {
+      disabled++;
+      continue;
+    }
+    if (isBlocked) {
       blocked++;
       continue;
     }
@@ -303,20 +395,24 @@ export function simulate(config) {
     };
     const distance = norm(position.map((value, i) => value - receiver[i]));
     satellites.push({
-      id: `G${String(index + 1).padStart(2, "0")}`,
+      id,
       position_ecef_m: position,
       elevation_deg: elevation,
       azimuth_deg: azimuth,
-      signal_dbhz: 37 + 12 * Math.sin(elevation * Math.PI / 180) - signalLoss,
+      signal_dbhz: signal,
       pseudorange_m: distance + values.clock_bias_m + Object.values(errors).reduce((sum, error) => sum + error, 0),
       errors_m: errors,
     });
   }
 
   const notes = [
-    `${blocked} of ${values.satellite_count} synthetic satellites blocked.`,
-    "Error and correction values are illustrative; signal strength is not used as a solver weight.",
+    `${blocked} enabled satellite${blocked === 1 ? "" : "s"} blocked; ${disabled} manually disabled.`,
+    "Error and correction values are illustrative; manually weakening a signal increases simulated receiver noise, but does not weight the solver. Averaging reduces only independent receiver noise.",
   ];
+  if (orbitCandidates) {
+    notes.push(`${orbitCandidates.length} of up to ${values.satellite_count} requested satellites are above the 5° mask in the idealized constellation.`);
+    notes.push("Error draws are assigned in current elevation order, so the same satellite may receive different errors when time changes.");
+  }
   if (satellites.length === 4) {
     notes.push("With four measurements, a small residual does not establish accuracy.");
   }
@@ -324,6 +420,7 @@ export function simulate(config) {
     config: values,
     true_position_ecef_m: receiver,
     satellites,
+    satellite_catalog: satelliteCatalog,
     solution: null,
     error: null,
     model_notes: notes,
@@ -332,7 +429,7 @@ export function simulate(config) {
   try {
     estimate = solvePosition(satellites);
   } catch (error) {
-    if (!(error instanceof Error)) throw error;
+    if (!(error instanceof PositionError)) throw error;
     result.error = error.message;
     return result;
   }

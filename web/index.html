@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>GPS Lab | Explore positioning</title>
   <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./teaching.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -18,19 +19,30 @@
   </header>
   <main>
     <section id="simulator" class="page">
-      <div class="intro"><div><p class="eyebrow">EXPLORE THE SYSTEM</p><h1>See how GPS finds you.</h1><p>Change the conditions, follow the signals, and discover what shapes a position fix.</p></div><div class="intro-tag"><span class="status-dot"></span> SYNTHETIC GPS MODEL</div></div>
+      <div class="intro"><div><p class="eyebrow">EXPLORE THE SYSTEM</p><h1>Learn GPS by experimenting.</h1><p>Start with a guided investigation, make a prediction, then change one thing and compare the results.</p></div><div class="intro-tag"><span class="status-dot"></span> SYNTHETIC GPS MODEL</div></div>
+      <section class="card investigations" aria-labelledby="investigation-title">
+        <div class="card-heading"><div><p class="eyebrow">START HERE</p><h2 id="investigation-title">Choose a practical investigation</h2><p class="muted">Each setup resets the controls. Your saved comparison remains until you replace or clear it.</p></div></div>
+        <div class="investigation-buttons" id="investigation-buttons"></div>
+        <div id="investigation-guide" aria-live="polite"></div>
+      </section>
       <div class="layout">
         <aside class="card controls" aria-label="Scenario controls">
           <div class="card-heading"><div><p class="eyebrow">YOUR SCENARIO</p><h2>Simulation setup</h2></div><span class="step-number">01</span></div>
           <label for="environment">Environment</label>
           <select id="environment"><option value="open">Open sky</option><option value="urban">Urban canyon</option><option value="trees">Tree cover</option></select>
+          <label for="weather">Atmosphere</label><select id="weather"><option value="clear">Typical</option><option value="wet">Wet atmosphere (illustrative)</option></select>
           <div class="field-pair"><div><label for="latitude_deg">Latitude <span>°</span></label><input id="latitude_deg" type="number" min="-90" max="90" step="any" value="51.5"></div><div><label for="longitude_deg">Longitude <span>°</span></label><input id="longitude_deg" type="number" min="-180" max="180" step="any" value="-0.1"></div></div>
           <label for="altitude_m">Altitude <span>metres</span></label><input id="altitude_m" type="number" min="-500" max="100000" step="any" value="0">
           <label for="satellite_count">Satellites <output id="satellite_count_value">8</output></label><input id="satellite_count" type="range" min="4" max="12" value="8">
+          <label for="geometry_mode">Satellite geometry</label><select id="geometry_mode"><option value="synthetic">Synthetic teaching sky</option><option value="orbit">Idealized moving constellation</option></select>
+          <label for="orbit_time_h">Constellation time <output id="orbit_time_value">0.0 h</output></label><input id="orbit_time_h" type="range" min="0" max="24" step="0.1" value="0"><p class="small">Available in moving-constellation mode; time is relative to an arbitrary start.</p>
           <label for="noise_scale">Error strength <output id="noise_scale_value">1.0×</output></label><input id="noise_scale" type="range" min="0" max="3" step="0.1" value="1">
-          <label for="clock_bias_m">Receiver clock bias <span>metres</span></label><input id="clock_bias_m" type="number" min="-100000" max="100000" step="any" value="120">
+          <label for="clock_bias_ns">Receiver clock bias <span>nanoseconds</span></label><input id="clock_bias_ns" type="number" step="any" value="400.2769142377825">
+          <p class="small">1 ns of clock bias corresponds to approximately 0.30 m of range bias.</p>
           <label for="correction">Error mitigation</label><select id="correction"><option value="none">None</option><option value="dgps">DGPS (illustrative)</option><option value="sbas">SBAS (illustrative)</option></select>
+          <label for="averaging">Receiver noise mitigation</label><select id="averaging"><option value="single">Single measurement</option><option value="average10">Average 10 independent readings (illustrative)</option></select>
           <label for="seed">Random seed</label><input id="seed" type="number" min="0" max="2147483647" step="1" value="42">
+          <p class="small">Try the satellite controls below the sky view to change individual directions, exclude a satellite, or weaken its signal.</p>
           <button id="run" class="primary">Run simulation <span>↗</span></button>
           <div class="file-actions"><button id="save">Save scenario</button><button id="load">Load scenario</button><input id="scenario-file" type="file" accept=".json,application/json" hidden></div>
           <p class="small">The same seed makes comparisons repeatable. This is a simplified teaching model, not a navigation receiver.</p>
@@ -39,18 +51,146 @@
           <div class="metric-row" aria-live="polite">
             <div class="card metric"><span>POSITION ERROR</span><strong id="metric-error">—</strong><small>distance from true position</small></div>
             <div class="card metric"><span>SATELLITES USED</span><strong id="metric-sats">—</strong><small>in this synthetic view</small></div>
-            <div class="card metric"><span>SOLVED CLOCK BIAS</span><strong id="metric-clock">—</strong><small>receiver clock, metres</small></div>
+            <div class="card metric"><span>SOLVED CLOCK BIAS</span><strong id="metric-clock">—</strong><small>receiver clock, nanoseconds</small></div>
           </div>
           <div class="card visual-card">
-            <div class="card-heading"><div><p class="eyebrow">POSITIONING GEOMETRY</p><h2>Signals in space</h2><p class="muted">Synthetic satellite positions and paths to the receiver.</p></div><span class="step-number">02</span></div>
+            <div class="card-heading"><div><p class="eyebrow">POSITIONING GEOMETRY</p><h2>Signals in space</h2><p class="muted">Receiver-centred schematic; in moving-constellation mode, time changes which satellites are above the horizon.</p></div><span class="step-number">02</span></div>
             <canvas id="space" width="1000" height="510" aria-label="Schematic Earth, satellite positions and signal paths">Your browser does not support canvas.</canvas>
             <div class="legend"><span><i class="legend-sat"></i> Satellite</span><span><i class="legend-receiver"></i> True receiver</span><span><i class="legend-signal"></i> Signal path</span><span>Not to scale</span></div>
+            <h3 class="position-heading">Sky view from the receiver</h3>
+            <canvas id="sky-canvas" width="600" height="500" aria-label="Polar sky plot of satellite azimuth and elevation"></canvas>
+            <p class="small">Centre = overhead; outer circle = horizon. Blue = received; orange = blocked; grey = manually disabled. Select a dot to inspect that satellite below, or use the satellite selector.</p>
             <p id="position-detail" class="position-detail" aria-live="polite"></p>
+            <h3 class="position-heading">Where did the estimate land?</h3>
+            <canvas id="position-canvas" width="800" height="300" aria-label="Local horizontal error between true and estimated position"></canvas>
+            <p id="position-components" class="small" aria-live="polite"></p>
           </div>
           <div id="feedback" class="feedback" role="status">Preparing your simulation…</div>
+          <section class="card teaching-card" aria-labelledby="explain-title">
+            <p class="eyebrow">READ THE RESULT</p><h2 id="explain-title">What is happening?</h2>
+            <div id="result-explanation" aria-live="polite"></div>
+            <div class="comparison-actions"><button id="capture-baseline" class="secondary">Save this result for comparison</button><button id="clear-baseline" class="secondary" disabled>Clear comparison</button></div>
+            <div id="comparison" class="comparison" aria-live="polite">Save a result, change one setting, and compare what happened.</div>
+          </section>
+          <section class="card teaching-card satellite-tuning" aria-labelledby="tuning-title">
+            <p class="eyebrow">HANDS ON</p><h2 id="tuning-title">Change one satellite</h2>
+            <p class="muted">Choose a satellite, move it in the synthetic sky, weaken its signal or exclude it. Environmental obstruction still applies. Position changes are illustrative, not orbital motion.</p>
+            <div class="tuning-grid">
+              <label>Satellite <select id="satellite-select"></select></label>
+              <label>Azimuth (0° to less than 360°) <input id="sat-azimuth" type="number" min="0" max="360" step="any"></label>
+              <label>Elevation (5–90°) <input id="sat-elevation" type="number" min="5" max="90" step="any"></label>
+              <label>Signal attenuation (0–30 dB) <input id="sat-attenuation" type="number" min="0" max="30" step="any"></label>
+              <label class="checkbox-label"><input id="sat-enabled" type="checkbox"> Use this satellite</label>
+            </div>
+            <p id="sat-status" class="small" role="status"></p>
+            <div class="comparison-actions"><button id="apply-satellite" class="secondary">Apply satellite changes</button><button id="reset-satellite" class="secondary">Reset this satellite</button><button id="reset-all-satellites" class="secondary">Reset all satellites</button><button id="follow-satellite" class="secondary">Show this satellite's ground track</button></div>
+            <p id="follow-status" class="small" role="status"></p>
+          </section>
           <div class="card table-card"><div class="card-heading"><div><p class="eyebrow">MEASUREMENT DETAILS</p><h2>Satellite observations</h2><p class="muted">Pseudorange includes clock bias and simulated errors.</p></div><button id="export" class="secondary">Export CSV ↓</button></div><div class="table-wrap"><table><thead><tr><th>Satellite</th><th>Elevation</th><th>Azimuth</th><th>Signal</th><th>Pseudorange</th><th>Error contributions</th></tr></thead><tbody id="satellite-rows"></tbody></table></div></div>
         </div>
       </div>
+      <section class="card teaching-card experiment" aria-labelledby="ranging-title">
+        <p class="eyebrow">INTERACTIVE CONCEPT 01 · RANGING</p>
+        <h2 id="ranging-title">Find a receiver using ranges</h2>
+        <p>Three beacons measure distance to a receiver on a flat 2D board. Move the receiver and adjust its clock bias until all three range residuals are close to zero. On Earth, a 3D receiver normally needs four satellites to solve three coordinates and its clock bias.</p>
+        <div class="experiment-layout"><div><canvas id="ranging-canvas" width="600" height="420" aria-label="Two-dimensional ranging exercise"></canvas><p class="small">Illustrative 2D distances, not GPS orbital geometry. The coloured rings are measured ranges after your clock correction.</p></div>
+          <div class="experiment-controls">
+            <label for="range-x">Receiver east–west <output id="range-x-value"></output></label><input id="range-x" type="range" min="0" max="100" step="0.1" value="20">
+            <label for="range-y">Receiver north–south <output id="range-y-value"></output></label><input id="range-y" type="range" min="0" max="100" step="0.1" value="20">
+            <label for="range-clock">Receiver clock bias <output id="range-clock-value"></output></label><input id="range-clock" type="range" min="-135" max="135" step="0.1" value="0">
+            <p class="small">1 ns corresponds to approximately 0.30 m of range bias.</p>
+            <label class="range-option"><input id="range-errors" type="checkbox"> Add 2–5 m random delay per beacon</label>
+            <label class="range-option"><input id="range-correct" type="checkbox" disabled> Remove the known simulated delays</label>
+            <button id="range-regenerate" class="secondary" disabled>Generate new delays</button>
+            <p id="range-delay-detail" class="small" aria-live="polite"></p>
+            <p class="small">The same delays stay in place while you adjust the sliders. The optional correction uses the exact simulated delays for teaching; real corrections are estimates.</p>
+            <p id="range-result" class="feedback" role="status"></p>
+            <button id="range-reveal" class="secondary">Reveal the answer</button><button id="range-reset" class="secondary">Try again</button>
+            <div id="range-answer" class="range-answer" aria-live="polite"></div>
+          </div></div>
+      </section>
+      <section class="card teaching-card experiment" aria-labelledby="acquisition-title">
+        <p class="eyebrow">INTERACTIVE CONCEPT 02 · ACQUISITION AND TRACKING</p>
+        <h2 id="acquisition-title">Find a signal in a code search</h2>
+        <p>Set the simulated incoming signal, then act as the receiver: match its Doppler and move the local code phase to find a strong correlation. Compare manual inspection with serial and FFT phase searches.</p>
+        <div class="experiment-layout"><div>
+          <h3 class="signal-chart-heading">Correlation magnitude across the code period</h3>
+          <canvas id="correlation-canvas" width="640" height="300" aria-label="Correlation magnitude by code phase, with the selected local phase, simulated delay and automatic search peak marked"></canvas>
+          <p class="signal-legend"><span><i class="local-marker"></i>Selected local phase</span><span><i class="truth-marker"></i>Simulated delay (known here)</span><span><i class="peak-marker"></i>Automatic search peak</span></p>
+          <h3 class="signal-chart-heading">Zoom: five phases either side of the selection</h3>
+          <canvas id="correlation-zoom" width="640" height="175" aria-label="Correlation magnitudes for the selected local phase and five phases either side, wrapping around the code period"></canvas>
+          <h3 class="signal-chart-heading">How do the codes line up?</h3>
+          <canvas id="alignment-canvas" width="640" height="145" aria-label="First 32 clean incoming and local code chips, with mismatches marked"></canvas>
+          <p id="signal-alignment" class="signal-alignment" aria-live="polite"></p>
+          <p class="small">The alignment view shows only the first 32 clean code chips; red marks indicate differences. The correlation graph uses all 1,023 complex samples, including Doppler and interference, so a short code match alone does not establish a signal. One Doppler hypothesis is tested at a time; no RF waveform or navigation data. Times are not benchmarked.</p>
+        </div>
+          <div class="experiment-controls">
+            <fieldset class="signal-settings"><legend>1 · Simulated incoming signal</legend><p class="small">Set the conditions the receiver is trying to find.</p>
+            <label for="signal-prn">Satellite PRN</label><select id="signal-prn"><option value="1">GPS PRN 1</option><option value="2">GPS PRN 2</option><option value="3">GPS PRN 3</option><option value="4">GPS PRN 4</option><option value="5">GPS PRN 5</option></select>
+            <label for="signal-delay">Incoming code delay <output id="signal-delay-value"></output></label><input id="signal-delay" type="range" min="0" max="1022" value="300">
+            <label for="signal-noise">Interference <output id="signal-noise-value"></output></label><input id="signal-noise" type="range" min="0" max="2" step="0.1" value="0.5">
+            <label for="signal-doppler">Incoming Doppler <output id="signal-doppler-value"></output></label><input id="signal-doppler" type="range" min="-2000" max="2000" step="250" value="500">
+            </fieldset>
+            <fieldset class="signal-settings"><legend>2 · Receiver search</legend><p class="small">Choose a search method and test local hypotheses.</p>
+            <label for="local-doppler">Local Doppler hypothesis <output id="local-doppler-value"></output></label><input id="local-doppler" type="range" min="-2000" max="2000" step="250" value="0">
+            <label for="signal-phase">Local code phase <output id="signal-phase-value"></output></label><input id="signal-phase" type="range" min="0" max="1022" value="0">
+            <label for="signal-phase-entry">Enter exact local phase (chips)</label><input id="signal-phase-entry" type="number" min="0" max="1022" step="1" value="0" required aria-describedby="signal-phase-error">
+            <p id="signal-phase-error" class="signal-phase-error" role="status"></p>
+            <label for="search-method">Search method</label><select id="search-method"><option value="manual">Manual phase inspection</option><option value="serial">Serial phase search</option><option value="fft">FFT phase search</option></select>
+            <p class="small">The slider always selects a phase to inspect. Automatic searches report their strongest candidate without moving it.</p>
+            </fieldset>
+            <p id="signal-result" class="feedback" role="status"></p>
+          </div></div>
+      </section>
+      <section class="card teaching-card experiment" aria-labelledby="tracking-title">
+        <p class="eyebrow">INTERACTIVE CONCEPT 03 · TRACKING</p>
+        <h2 id="tracking-title">Keep a moving signal aligned</h2>
+        <p>After acquisition, a receiver must follow changing code delay. Step through a simplified early–late tracking loop and see how fast drift can outrun it.</p>
+        <div class="experiment-layout"><div><canvas id="tracking-canvas" width="640" height="250" aria-label="True and receiver code phases over tracking steps"></canvas><p class="small">Conceptual triangular correlation peak and fixed-gain loop, not a radio-frequency, Doppler or full receiver model. Delay is shown in chips and can grow beyond one code period for this demonstration.</p></div>
+          <div class="experiment-controls">
+            <label for="tracking-drift">Delay change per step <output id="tracking-drift-value"></output></label><input id="tracking-drift" type="range" min="-0.6" max="0.6" step="0.05" value="0.15">
+            <div class="comparison-actions"><button id="tracking-step" class="secondary">Next tracking step</button><button id="tracking-reset" class="secondary">Reset / reacquire</button></div>
+            <p id="tracking-result" class="feedback" role="status"></p>
+          </div></div>
+      </section>
+      <section class="card teaching-card experiment" aria-labelledby="orbit-title">
+        <p class="eyebrow">INTERACTIVE CONCEPT 04 · ORBITS</p>
+        <h2 id="orbit-title">Watch an idealized satellite move</h2>
+        <p>Move time to follow one idealized circular orbit around a rotating Earth. Its ground track is the point directly below the satellite, not the receiver-centred sky view above.</p>
+        <div class="experiment-layout"><div><canvas id="orbit-canvas" width="720" height="360" aria-label="Idealized satellite ground track"></canvas><p class="small">Illustrative 55° inclination, circular orbit and Earth rotation; not a real ephemeris or live satellite. In moving-constellation mode use “Show this satellite's ground track” above to select the corresponding orbit and time.</p></div>
+          <div class="experiment-controls">
+            <label for="orbit-time">Elapsed time <output id="orbit-time-value"></output></label><input id="orbit-time" type="range" min="0" max="24" step="0.1" value="0">
+            <label for="orbit-plane">Orbital plane <output id="orbit-plane-value"></output></label><input id="orbit-plane" type="range" min="0" max="300" step="60" value="0">
+            <label for="orbit-slot">Satellite in plane</label><select id="orbit-slot"><option value="0">Slot 1</option><option value="1">Slot 2</option><option value="2">Slot 3</option><option value="3">Slot 4</option></select>
+            <p id="orbit-result" class="feedback" role="status"></p>
+          </div></div>
+      </section>
+      <section class="card teaching-card experiment" aria-labelledby="receiver-title">
+        <p class="eyebrow">INTERACTIVE CONCEPT 05 · THE RECEIVER</p>
+        <h2 id="receiver-title">Explore the system and receiver</h2>
+        <p>Choose an item in each group to see what it contributes. Use these as prompts to explain a receiver's journey from stored information to a position fix.</p>
+        <div class="reference-grid">
+          <div><label for="system-segment">GPS segment</label><select id="system-segment"><option value="space">Space</option><option value="control">Control</option><option value="user">User</option></select><p id="segment-explanation" class="reference-result"></p></div>
+          <div><label for="signal-band">Signal band</label><select id="signal-band"><option value="l1">L1</option><option value="l2">L2</option><option value="l5">L5</option></select><p id="band-explanation" class="reference-result"></p></div>
+          <div><label for="receiver-start">Receiver start</label><select id="receiver-start"><option value="cold">Cold</option><option value="warm">Warm</option><option value="hot">Hot</option></select><p id="start-explanation" class="reference-result"></p></div>
+          <div><label for="message-part">Legacy LNAV subframe</label><select id="message-part"><option value="1">1 · Clock and health</option><option value="2">2 · Ephemeris</option><option value="3">3 · Ephemeris</option><option value="4">4 · Almanac and system data</option><option value="5">5 · Almanac and system data</option></select><p id="message-explanation" class="reference-result"></p></div>
+        </div>
+        <p class="small">These are conceptual descriptions, not simulated startup times or decoded messages. See Learn &amp; practise for details, other GNSS, applications and modernization.</p>
+      </section>
+      <section class="card teaching-card experiment" aria-labelledby="message-exercise-title">
+        <p class="eyebrow">CHECK YOUR PRACTICAL UNDERSTANDING</p>
+        <h2 id="message-exercise-title">What does the receiver need?</h2>
+        <p>Sort the jobs between the ranging code and the legacy navigation message. Then choose the most likely start type for the situation.</p>
+        <div class="reference-grid">
+          <div><label for="job-ranging">Match the signal's timing</label><select id="job-ranging"><option value="">Choose…</option><option value="code">Ranging code</option><option value="data">Navigation message</option></select></div>
+          <div><label for="job-ephemeris">Describe the satellite's orbit</label><select id="job-ephemeris"><option value="">Choose…</option><option value="code">Ranging code</option><option value="data">Navigation message</option></select></div>
+          <div><label for="job-clock">Provide satellite clock correction</label><select id="job-clock"><option value="">Choose…</option><option value="code">Ranging code</option><option value="data">Navigation message</option></select></div>
+          <div><label for="job-start">Receiver switched off briefly, retains valid time, position and ephemerides</label><select id="job-start"><option value="">Choose…</option><option value="cold">Cold start</option><option value="warm">Warm start</option><option value="hot">Hot start</option></select></div>
+        </div>
+        <div class="comparison-actions"><button id="check-receiver-exercise" class="secondary">Check my answers</button><button id="reset-receiver-exercise" class="secondary">Try again</button></div>
+        <p id="receiver-exercise-result" class="feedback" role="status">Make a choice in each box, then check your answers.</p>
+        <p class="small">Legacy LNAV accompanies L1 C/A and P(Y); access to encrypted P(Y) requires authorization. The exercise describes message content, not live reception or message decoding.</p>
+      </section>
     </section>
     <section id="learn" class="page" hidden>
       <div class="intro"><div><p class="eyebrow">BUILD YOUR UNDERSTANDING</p><h1>Learn at your own pace.</h1><p>Explore the concepts, try an exercise, and check what you know.</p></div></div>
