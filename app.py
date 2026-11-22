@@ -42,6 +42,9 @@ class Handler(BaseHTTPRequestHandler):
         files = {
             "/": "index.html",
             "/app.js": "app.js",
+            "/constellation.js": "constellation.js",
+            "/globe.js": "globe.js",
+            "/earth.png": "earth.png",
             "/experiments.js": "experiments.js",
             "/labs.js": "labs.js",
             "/simulator.js": "simulator.js",
@@ -53,7 +56,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(404)
             return
         content_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
-        self.send_data(200, f"{content_type}; charset=utf-8", (STATIC / filename).read_bytes())
+        if content_type.startswith("text/") or content_type in ("application/javascript", "application/json"):
+            content_type += "; charset=utf-8"
+        self.send_data(200, content_type, (STATIC / filename).read_bytes())
 
     def do_POST(self):
         if not self.valid_host():

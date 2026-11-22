@@ -16,7 +16,32 @@
 .comparison-actions button:disabled{opacity:.5;cursor:not-allowed}
 .comparison{margin-top:14px;padding:12px 14px;border-radius:7px;background:#f4f7ff;color:#425b80;font-size:13px;line-height:1.6}
 .position-heading{font-size:14px;color:#40516b;margin:22px 0 10px}
-.visual-card #sky-canvas{max-width:600px;margin:auto}
+.visual-card>.card-heading{margin-bottom:12px}
+.geometry-views{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;align-items:start}
+.geometry-pane{min-width:0}
+.pane-heading{font-size:13px;color:#40516b;margin:0 0 8px}
+.visual-card #space{width:min(100%,calc((100vh - 330px)*1.357));min-width:min(100%,380px);margin:auto;touch-action:none;cursor:grab}
+.visual-card #space:active{cursor:grabbing}
+.visual-card #sky-canvas{width:min(100%,600px,calc((100vh - 330px)*1.2));min-width:min(100%,280px);margin:auto}
+.geometry-pane .small{margin-top:8px}
+.globe-controls{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-top:8px;color:#52637c;font-size:12px}
+.globe-controls .secondary{flex:none;padding:6px 9px}
+.globe-controls select{width:auto;height:30px;padding:0 6px}
+.globe-controls input[type=range]{width:90px;accent-color:var(--blue)}
+.globe-status{display:flex;flex-wrap:wrap;gap:2px 14px;margin-top:6px;color:#6d7b91;font-size:11px;line-height:1.5;font-variant-numeric:tabular-nums}
+.globe-status span:empty{display:none}
+.geometry-pane .legend{gap:4px 14px;padding-top:6px}
+.geometry-pane .legend span:last-child{margin-left:0}
+.geometry-notes{margin-top:10px}
+.geometry-notes summary{cursor:pointer;color:#52637c}
+.geometry-notes p{margin:6px 0 0}
+@media(max-width:1100px){.geometry-views{grid-template-columns:1fr}.visual-card #space,.visual-card #sky-canvas{width:100%;max-width:600px}}
+.legend .legend-selected{background:#ffcf70}
+.legend .legend-highlight{background:#ffad63}
+.legend .legend-fix{background:#ff4d4f}
+.legend .legend-excluded{background:#ff9fd0}
+.metric.metric-excluded{border-color:#ffb3d9;background:#fff5fa}
+.metric.metric-excluded small{color:#c0407f;font-weight:600}
 .tuning-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:18px}
 .tuning-grid label,.experiment-controls label{font-size:12px;color:#43516a;font-weight:700;line-height:1.5}
 .tuning-grid input:not([type=checkbox]){width:100%;height:39px;border:1px solid #dfe6ef;border-radius:6px;padding:0 10px;background:#fbfcfe;color:#263851}

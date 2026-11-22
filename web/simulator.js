@@ -150,8 +150,8 @@ function validate(config) {
   if (!["open", "urban", "trees"].includes(values.environment)) {
     throw new Error("environment must be open, urban, or trees.");
   }
-  if (!["synthetic", "orbit"].includes(values.geometry_mode)) {
-    throw new Error("geometry_mode must be synthetic or orbit.");
+  if (!["synthetic", "orbit", "celestrak"].includes(values.geometry_mode)) {
+    throw new Error("geometry_mode must be synthetic, orbit, or celestrak.");
   }
   if (!["none", "dgps", "sbas"].includes(values.correction)) {
     throw new Error("correction must be none, dgps, or sbas.");
@@ -167,7 +167,7 @@ function validate(config) {
     throw new Error("satellite_overrides must be an object.");
   }
   for (const [id, settings] of Object.entries(overrides)) {
-    if (!/^G(0[1-9]|1[0-9]|2[0-4])$/.test(id) || settings === null ||
+    if (!/^(G(0[1-9]|[12][0-9]|3[0-2])|S\d{2})$/.test(id) || settings === null ||
         typeof settings !== "object" || Array.isArray(settings)) {
       throw new Error(`Invalid satellite settings: ${id}.`);
     }
@@ -303,8 +303,19 @@ function satellitePosition(receiver, latitude, longitude, azimuth, elevation) {
   return receiver.map((value, index) => value + distance * direction[index]);
 }
 
-function orbitSky(receiver, latitude, longitude, time) {
+function skyDirection(receiver, latitude, longitude, position) {
   const lat = latitude * Math.PI / 180, lon = longitude * Math.PI / 180;
+  const delta = position.map((value, index) => value - receiver[index]);
+  const east = -Math.sin(lon) * delta[0] + Math.cos(lon) * delta[1];
+  const north = -Math.sin(lat) * Math.cos(lon) * delta[0] - Math.sin(lat) * Math.sin(lon) * delta[1] + Math.cos(lat) * delta[2];
+  const up = Math.cos(lat) * Math.cos(lon) * delta[0] + Math.cos(lat) * Math.sin(lon) * delta[1] + Math.sin(lat) * delta[2];
+  return {
+    elevation: Math.atan2(up, Math.hypot(east, north)) * 180 / Math.PI,
+    azimuth: (Math.atan2(east, north) * 180 / Math.PI + 360) % 360,
+  };
+}
+
+function orbitSky(receiver, latitude, longitude, time) {
   const inclination = 55 * Math.PI / 180;
   const rotation = 2 * Math.PI * time / 23.934;
   const orbitalAngle = 2 * Math.PI * time / 11.967;
@@ -316,12 +327,7 @@ function orbitSky(receiver, latitude, longitude, time) {
       const x = ORBIT_RADIUS * (Math.cos(ascendingNode) * Math.cos(argument) - Math.sin(ascendingNode) * Math.sin(argument) * Math.cos(inclination));
       const y = ORBIT_RADIUS * (Math.sin(ascendingNode) * Math.cos(argument) + Math.cos(ascendingNode) * Math.sin(argument) * Math.cos(inclination));
       const z = ORBIT_RADIUS * Math.sin(argument) * Math.sin(inclination);
-      const delta = [x - receiver[0], y - receiver[1], z - receiver[2]];
-      const east = -Math.sin(lon) * delta[0] + Math.cos(lon) * delta[1];
-      const north = -Math.sin(lat) * Math.cos(lon) * delta[0] - Math.sin(lat) * Math.sin(lon) * delta[1] + Math.cos(lat) * delta[2];
-      const up = Math.cos(lat) * Math.cos(lon) * delta[0] + Math.cos(lat) * Math.sin(lon) * delta[1] + Math.sin(lat) * delta[2];
-      const elevation = Math.atan2(up, Math.hypot(east, north)) * 180 / Math.PI;
-      const azimuth = (Math.atan2(east, north) * 180 / Math.PI + 360) % 360;
+      const {azimuth, elevation} = skyDirection(receiver, latitude, longitude, [x, y, z]);
       if (elevation >= 5) candidates.push({
         id: `G${String(plane * 4 + slot + 1).padStart(2, "0")}`,
         azimuth, elevation,
@@ -332,7 +338,17 @@ function orbitSky(receiver, latitude, longitude, time) {
   return candidates;
 }
 
-export function simulate(config) {
+function constellationSky(receiver, latitude, longitude, constellation) {
+  if (!constellation || !Array.isArray(constellation.satellites) || !constellation.satellites.length) {
+    throw new Error("CelesTrak satellite positions are not available yet. Wait for the globe to load them or choose another satellite geometry.");
+  }
+  return constellation.satellites
+    .map((satellite) => ({id: satellite.id, position: satellite.position_ecef_m, ...skyDirection(receiver, latitude, longitude, satellite.position_ecef_m)}))
+    .filter((candidate) => candidate.elevation >= 5)
+    .sort((a, b) => b.elevation - a.elevation);
+}
+
+export function simulate(config, {constellation = null} = {}) {
   const values = validate(config);
   const random = new PythonRandom(values.seed);
   const receiver = geodeticToEcef(values.latitude_deg, values.longitude_deg, values.altitude_m);
@@ -345,7 +361,9 @@ export function simulate(config) {
   const satelliteCatalog = [];
   const orbitCandidates = values.geometry_mode === "orbit"
     ? orbitSky(receiver, values.latitude_deg, values.longitude_deg, values.orbit_time_h).slice(0, values.satellite_count)
-    : null;
+    : values.geometry_mode === "celestrak"
+      ? constellationSky(receiver, values.latitude_deg, values.longitude_deg, constellation).slice(0, values.satellite_count)
+      : null;
   let blocked = 0;
   let disabled = 0;
 
@@ -358,9 +376,9 @@ export function simulate(config) {
     const generatedElevation = elevations[index] + random.uniform(-3, 3);
     const azimuth = settings.azimuth_deg ?? (candidate ? candidate.azimuth : generatedAzimuth);
     const elevation = settings.elevation_deg ?? (candidate ? candidate.elevation : generatedElevation);
-    const position = satellitePosition(
-      receiver, values.latitude_deg, values.longitude_deg, azimuth, elevation,
-    );
+    const position = candidate?.position && settings.azimuth_deg === undefined && settings.elevation_deg === undefined
+      ? candidate.position
+      : satellitePosition(receiver, values.latitude_deg, values.longitude_deg, azimuth, elevation);
     const blockedDraw = random.random();
     const satelliteClock = random.gauss(0, 2) * values.noise_scale;
     const ephemeris = random.gauss(0, 1.5) * values.noise_scale;
@@ -409,9 +427,14 @@ export function simulate(config) {
     `${blocked} enabled satellite${blocked === 1 ? "" : "s"} blocked; ${disabled} manually disabled.`,
     "Error and correction values are illustrative; manually weakening a signal increases simulated receiver noise, but does not weight the solver. Averaging reduces only independent receiver noise.",
   ];
-  if (orbitCandidates) {
+  if (values.geometry_mode === "orbit") {
     notes.push(`${orbitCandidates.length} of up to ${values.satellite_count} requested satellites are above the 5° mask in the idealized constellation.`);
     notes.push("Error draws are assigned in current elevation order, so the same satellite may receive different errors when time changes.");
+  }
+  if (values.geometry_mode === "celestrak") {
+    const time = Number.isFinite(constellation.time_ms) ? ` at ${new Date(constellation.time_ms).toISOString().replace("T", " ").slice(0, 19)} UTC` : "";
+    notes.push(`${orbitCandidates.length} of up to ${values.satellite_count} requested satellites are above the 5° mask in the CelesTrak constellation${time}, using approximate two-body positions; satellite health is not checked.`);
+    notes.push("Error draws are assigned in current elevation order, so the same satellite may receive different errors when time changes. Pause the globe to keep the geometry fixed while comparing results.");
   }
   if (satellites.length === 4) {
     notes.push("With four measurements, a small residual does not establish accuracy.");

@@ -34,8 +34,8 @@
           <div class="field-pair"><div><label for="latitude_deg">Latitude <span>°</span></label><input id="latitude_deg" type="number" min="-90" max="90" step="any" value="51.5"></div><div><label for="longitude_deg">Longitude <span>°</span></label><input id="longitude_deg" type="number" min="-180" max="180" step="any" value="-0.1"></div></div>
           <label for="altitude_m">Altitude <span>metres</span></label><input id="altitude_m" type="number" min="-500" max="100000" step="any" value="0">
           <label for="satellite_count">Satellites <output id="satellite_count_value">8</output></label><input id="satellite_count" type="range" min="4" max="12" value="8">
-          <label for="geometry_mode">Satellite geometry</label><select id="geometry_mode"><option value="synthetic">Synthetic teaching sky</option><option value="orbit">Idealized moving constellation</option></select>
-          <label for="orbit_time_h">Constellation time <output id="orbit_time_value">0.0 h</output></label><input id="orbit_time_h" type="range" min="0" max="24" step="0.1" value="0"><p class="small">Available in moving-constellation mode; time is relative to an arbitrary start.</p>
+          <label for="geometry_mode">Satellite geometry</label><select id="geometry_mode"><option value="celestrak" selected>CelesTrak GPS constellation (globe)</option><option value="synthetic">Synthetic teaching sky</option><option value="orbit">Idealized moving constellation</option></select><p class="small">CelesTrak uses the highest satellites above 5° at the globe's simulated time, up to the Satellites setting, and follows the globe while it plays.</p>
+          <label for="orbit_time_h">Constellation time <output id="orbit_time_value">0.0 h</output></label><input id="orbit_time_h" type="range" min="0" max="24" step="0.1" value="0" disabled><p class="small">Available in idealized moving-constellation mode; time is relative to an arbitrary start.</p>
           <label for="noise_scale">Error strength <output id="noise_scale_value">1.0×</output></label><input id="noise_scale" type="range" min="0" max="3" step="0.1" value="1">
           <label for="clock_bias_ns">Receiver clock bias <span>nanoseconds</span></label><input id="clock_bias_ns" type="number" step="any" value="400.2769142377825">
           <p class="small">1 ns of clock bias corresponds to approximately 0.30 m of range bias.</p>
@@ -50,16 +50,31 @@
         <div class="main-column">
           <div class="metric-row" aria-live="polite">
             <div class="card metric"><span>POSITION ERROR</span><strong id="metric-error">—</strong><small>distance from true position</small></div>
-            <div class="card metric"><span>SATELLITES USED</span><strong id="metric-sats">—</strong><small>in this synthetic view</small></div>
+            <div class="card metric"><span>SATELLITES USED</span><strong id="metric-sats">—</strong><small id="metric-sats-detail">in this solution</small></div>
             <div class="card metric"><span>SOLVED CLOCK BIAS</span><strong id="metric-clock">—</strong><small>receiver clock, nanoseconds</small></div>
           </div>
           <div class="card visual-card">
-            <div class="card-heading"><div><p class="eyebrow">POSITIONING GEOMETRY</p><h2>Signals in space</h2><p class="muted">Receiver-centred schematic; in moving-constellation mode, time changes which satellites are above the horizon.</p></div><span class="step-number">02</span></div>
-            <canvas id="space" width="1000" height="510" aria-label="Schematic Earth, satellite positions and signal paths">Your browser does not support canvas.</canvas>
-            <div class="legend"><span><i class="legend-sat"></i> Satellite</span><span><i class="legend-receiver"></i> True receiver</span><span><i class="legend-signal"></i> Signal path</span><span>Not to scale</span></div>
-            <h3 class="position-heading">Sky view from the receiver</h3>
-            <canvas id="sky-canvas" width="600" height="500" aria-label="Polar sky plot of satellite azimuth and elevation"></canvas>
-            <p class="small">Centre = overhead; outer circle = horizon. Blue = received; orange = blocked; grey = manually disabled. Select a dot to inspect that satellite below, or use the satellite selector.</p>
+            <div class="card-heading"><div><p class="eyebrow">POSITIONING GEOMETRY</p><h2>Signals in space and the view from the ground</h2><p class="muted">Drag to rotate the globe, click a satellite to highlight its footprint, or click the surface to set the receiver. The sky view shows the same receiver looking up.</p></div><span class="step-number">02</span></div>
+            <div class="geometry-views">
+              <section class="geometry-pane" aria-label="Signals in space">
+                <h3 class="pane-heading">Signals in space</h3>
+                <canvas id="space" width="760" height="560" aria-label="Animated Earth, GPS satellites and ground coverage; select a receiver location or use the latitude and longitude controls">Your browser does not support canvas.</canvas>
+                <div class="globe-controls"><button id="constellation-toggle" class="secondary" type="button" aria-pressed="false">Pause</button><button id="globe-left" class="secondary" type="button" aria-label="Rotate globe left">←</button><button id="globe-right" class="secondary" type="button" aria-label="Rotate globe right">→</button><label for="constellation-speed">Speed</label><select id="constellation-speed"><option value="1">1×</option><option value="60">60×</option><option value="300">300×</option><option value="600" selected>600×</option><option value="1800">1,800×</option><option value="3600">3,600×</option></select><label for="globe-zoom">Zoom <output id="globe-zoom-value">1.00×</output></label><input id="globe-zoom" type="range" min="0.75" max="2.5" step="0.05" value="1"><label for="globe-satellite">Highlight</label><select id="globe-satellite" disabled><option value="">None</option></select></div>
+                <div class="globe-status"><span id="constellation-clock"></span><span id="globe-location" role="status">Receiver location not set.</span><span id="globe-satellite-status" role="status">No satellite selected.</span><span id="constellation-pause-reason" role="status"></span></div>
+                <div class="legend"><span><i class="legend-sat"></i> GPS satellite</span><span><i class="legend-fix"></i> Used for the fix</span><span><i class="legend-excluded"></i> Manually excluded (dashed line)</span><span><i class="legend-highlight"></i> Selected satellite, 5° coverage</span><span><i class="legend-selected"></i> Receiver</span></div>
+              </section>
+              <section class="geometry-pane" aria-label="Sky view from the receiver">
+                <h3 class="pane-heading">View from the ground</h3>
+                <canvas id="sky-canvas" width="600" height="500" aria-label="Polar sky plot of satellite azimuth and elevation"></canvas>
+                <p class="small">Centre = overhead; outer circle = horizon. Red = used for the fix; pink = manually excluded; orange = blocked by the environment. Select a dot to inspect that satellite below.</p>
+              </section>
+            </div>
+            <details class="small geometry-notes"><summary>About this view and the satellite data</summary>
+              <p id="constellation-status" role="status">Loading constellation…</p>
+              <p id="earth-image-status">Earth image: NASA/Goddard Space Flight Center Scientific Visualization Studio; Blue Marble data courtesy of Reto Stockli (NASA/GSFC) and NASA's Earth Observatory.</p>
+              <p>Orbital distance is compressed. CelesTrak data requires internet access. The selected location updates the receiver simulation; the globe's satellite geometry and time remain independent of it. Outlines show geometric coverage, not signal quality or service availability. Red lines join the receiver to satellites used for the fix. The globe pauses when you use the clock, mitigation, ranging, acquisition or tracking controls; select Play to resume.</p>
+              <p><strong>Satellites in the current data set:</strong> <span id="constellation-list"></span></p>
+            </details>
             <p id="position-detail" class="position-detail" aria-live="polite"></p>
             <h3 class="position-heading">Where did the estimate land?</h3>
             <canvas id="position-canvas" width="800" height="300" aria-label="Local horizontal error between true and estimated position"></canvas>
@@ -74,7 +89,7 @@
           </section>
           <section class="card teaching-card satellite-tuning" aria-labelledby="tuning-title">
             <p class="eyebrow">HANDS ON</p><h2 id="tuning-title">Change one satellite</h2>
-            <p class="muted">Choose a satellite, move it in the synthetic sky, weaken its signal or exclude it. Environmental obstruction still applies. Position changes are illustrative, not orbital motion.</p>
+            <p class="muted">Choose a satellite, move it in the sky, weaken its signal or exclude it. Environmental obstruction still applies. Position changes are illustrative, not orbital motion.</p>
             <div class="tuning-grid">
               <label>Satellite <select id="satellite-select"></select></label>
               <label>Azimuth (0° to less than 360°) <input id="sat-azimuth" type="number" min="0" max="360" step="any"></label>

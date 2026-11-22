@@ -60,7 +60,7 @@ test("invalid scenarios are rejected", () => {
     {satellite_overrides: {G01: {azimuth_deg: 360}}},
     {satellite_overrides: {G01: {elevation_deg: 4}}},
     {satellite_overrides: {G01: {attenuation_db: 31}}},
-    {satellite_overrides: {G25: {enabled: false}}},
+    {satellite_overrides: {G33: {enabled: false}}},
     {weather: "rain"},
     {averaging: "average0"},
     {geometry_mode: "invalid"},
@@ -111,6 +111,33 @@ test("weather and averaging adjust only their stated measurement contributions",
     assert.ok(Math.abs(averaged.satellites[i].errors_m.receiver_noise - original.receiver_noise / Math.sqrt(10)) < 1e-12);
     assert.equal(averaged.satellites[i].errors_m.multipath, original.multipath);
   }
+});
+
+test("CelesTrak geometry uses the supplied satellite positions above the mask", async () => {
+  const {satellitePosition, parseElements} = await import("../web/constellation.js");
+  const time = Date.parse("2026-01-01T00:00:00Z");
+  const records = parseElements(Array.from({length: 24}, (_, index) => ({
+    OBJECT_NAME: `GPS TEST (PRN ${String(index + 1).padStart(2, "0")})`, EPOCH: "2026-01-01T00:00:00.000000",
+    MEAN_MOTION: 2.005, ECCENTRICITY: 0, INCLINATION: 55, RA_OF_ASC_NODE: Math.floor(index / 4) * 60,
+    ARG_OF_PERICENTER: 0, MEAN_ANOMALY: (index % 4) * 90 + Math.floor(index / 4) * 15,
+  })));
+  const constellation = {time_ms: time, satellites: records.map((record, index) => ({
+    id: `G${String(index + 1).padStart(2, "0")}`,
+    position_ecef_m: satellitePosition(record, time).map((value) => value * 6371000),
+  }))};
+  const config = {geometry_mode: "celestrak", satellite_count: 12, noise_scale: 0, latitude_deg: 10, longitude_deg: 20};
+  const result = simulate(config, {constellation});
+  assert.ok(result.satellites.length >= 4);
+  assert.ok(result.solution.position_error_m < 0.001, "real positions are used without errors");
+  const elevations = result.satellite_catalog.map((satellite) => satellite.elevation_deg);
+  assert.ok(elevations.every((elevation) => elevation >= 5));
+  assert.deepEqual(elevations, [...elevations].sort((a, b) => b - a));
+  const byId = Object.fromEntries(constellation.satellites.map((satellite) => [satellite.id, satellite.position_ecef_m]));
+  for (const satellite of result.satellites) assert.deepEqual(satellite.position_ecef_m, byId[satellite.id]);
+  assert.match(result.model_notes.join(" "), /CelesTrak constellation at 2026-01-01 00:00:00 UTC/);
+  const limited = simulate({...config, satellite_count: 4}, {constellation});
+  assert.deepEqual(limited.satellite_catalog.map((satellite) => satellite.id), result.satellite_catalog.slice(0, 4).map((satellite) => satellite.id));
+  assert.throws(() => simulate(config), /CelesTrak satellite positions are not available/);
 });
 
 test("moving constellation changes visible positions with time", () => {

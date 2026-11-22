@@ -1,5 +1,6 @@
 import {simulate as simulateScenario} from "./simulator.js";
 import {clockNanosecondsToMetres, clockMetresToNanoseconds, positionErrorComponents} from "./experiments.js";
+import {bindDemonstrationPause, createGlobe, createReceiverLink} from "./globe.js";
 import "./labs.js";
 
 "use strict";
@@ -13,6 +14,7 @@ let requestNumber = 0;
 let timer;
 let satelliteOverrides = {};
 let baseline = null;
+let constellationFailed = false;
 
 const byId = (id) => document.getElementById(id);
 const number = (value, digits = 1) => Number(value).toLocaleString(undefined, {maximumFractionDigits: digits, minimumFractionDigits: digits});
@@ -44,39 +46,56 @@ function feedback(message, error = false) {
   byId("feedback").classList.toggle("error", error);
 }
 
+function runScenario(config) {
+  if (config.geometry_mode !== "celestrak") return simulateScenario(config);
+  const constellation = globe.constellation();
+  if (!constellation && !constellationFailed) {
+    const error = new Error("Loading CelesTrak satellites for the simulation…");
+    error.pending = true;
+    throw error;
+  }
+  return simulateScenario(config, {constellation});
+}
+
 function simulate() {
   const request = ++requestNumber;
   let config;
   try {
     config = configFromForm();
-    const result = simulateScenario(config);
+    const result = runScenario(config);
     if (request !== requestNumber) return;
     lastResult = result;
+    globe.setFixSatellites(
+      result.config.geometry_mode === "celestrak" ? result.satellites.map((satellite) => satellite.id) : null,
+      result.satellite_catalog.filter((satellite) => !satellite.enabled).map((satellite) => satellite.id),
+    );
     renderResult(result);
   } catch (error) {
     if (request !== requestNumber) return;
     lastResult = null;
+    globe.setFixSatellites(config?.geometry_mode === "celestrak" ? [] : null);
     byId("export").disabled = true;
     byId("metric-error").textContent = "—";
     byId("metric-sats").textContent = "—";
+    byId("metric-sats-detail").textContent = "in this solution";
+    byId("metric-sats").closest(".metric").classList.remove("metric-excluded");
     byId("metric-clock").textContent = "—";
     byId("position-detail").textContent = "Estimated position unavailable.";
     byId("satellite-rows").replaceChildren();
     byId("result-explanation").textContent = "Correct the scenario inputs to see an explanation.";
     byId("capture-baseline").disabled = true;
     byId("comparison").textContent = "The current result is unavailable.";
-    const canvas = byId("space");
-    canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
     const positionCanvas = byId("position-canvas");
     positionCanvas.getContext("2d").clearRect(0, 0, positionCanvas.width, positionCanvas.height);
     const skyCanvas = byId("sky-canvas");
     skyCanvas.getContext("2d").clearRect(0, 0, skyCanvas.width, skyCanvas.height);
     byId("position-components").textContent = "Position comparison unavailable.";
-    feedback(error.message, true);
+    feedback(error.message, !error.pending);
   }
 }
 
 function scheduleSimulation() {
+  receiverLink.sync();
   ++requestNumber;
   clearTimeout(timer);
   lastResult = null;
@@ -95,7 +114,14 @@ function renderResult(result) {
   const solution = result.solution;
   byId("orbit_time_h").disabled = result.config.geometry_mode !== "orbit";
   byId("metric-error").textContent = solution ? `${number(solution.position_error_m)} m` : "No fix";
-  byId("metric-sats").textContent = String(result.satellites.length);
+  const disabledCount = result.satellite_catalog.filter((satellite) => !satellite.enabled).length;
+  const blockedCount = result.satellite_catalog.filter((satellite) => satellite.enabled && satellite.blocked).length;
+  byId("metric-sats").textContent = `${result.satellites.length} of ${result.satellite_catalog.length}`;
+  byId("metric-sats-detail").textContent = [
+    disabledCount ? `${disabledCount} manually excluded` : "",
+    blockedCount ? `${blockedCount} blocked` : "",
+  ].filter(Boolean).join(" · ") || "all satellites in view used";
+  byId("metric-sats").closest(".metric").classList.toggle("metric-excluded", disabledCount > 0);
   byId("metric-clock").textContent = solution ? `${number(clockMetresToNanoseconds(solution.clock_bias_m))} ns` : "—";
   byId("position-detail").textContent = solution
     ? `Estimated position: ${number(solution.latitude_deg, 6)}°, ${number(solution.longitude_deg, 6)}° · altitude ${number(solution.altitude_m)} m`
@@ -117,7 +143,6 @@ function renderResult(result) {
     }
     rows.append(row);
   }
-  drawSpace(result);
   drawSky(result);
   drawPositionError(result);
   renderExplanation(result);
@@ -130,6 +155,8 @@ function skyPoint(satellite) {
   const radius = (90 - satellite.elevation_deg) / 90 * 205;
   return {x: 300 + Math.sin(azimuth) * radius, y: 250 - Math.cos(azimuth) * radius};
 }
+
+const SKY_USED_COLOR = "#ff4d4f", SKY_EXCLUDED_COLOR = "#ff9fd0";
 
 function drawSky(result) {
   const canvas = byId("sky-canvas"), ctx = canvas.getContext("2d");
@@ -146,8 +173,12 @@ function drawSky(result) {
   ctx.fillText("30°", 307, 116); ctx.fillText("60°", 307, 185);
   for (const satellite of result.satellite_catalog) {
     const point = skyPoint(satellite);
-    ctx.fillStyle = !satellite.enabled ? "#8490a2" : satellite.blocked ? "#ffcb77" : "#8aacff";
+    ctx.fillStyle = !satellite.enabled ? SKY_EXCLUDED_COLOR : satellite.blocked ? "#ffcb77" : SKY_USED_COLOR;
     ctx.beginPath(); ctx.arc(point.x, point.y, 6, 0, 2 * Math.PI); ctx.fill();
+    if (!satellite.enabled) {
+      ctx.strokeStyle = SKY_USED_COLOR; ctx.lineWidth = 1.5; ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.arc(point.x, point.y, 9, 0, 2 * Math.PI); ctx.stroke(); ctx.setLineDash([]);
+    }
     ctx.font = "12px Segoe UI"; ctx.fillText(satellite.id, point.x + 8, point.y - 7);
   }
 }
@@ -273,12 +304,16 @@ byId("apply-satellite").addEventListener("click", () => {
     byId("sat-status").textContent = "Enter valid azimuth, elevation and attenuation values.";
     return;
   }
-  satelliteOverrides[byId("satellite-select").value] = {
-    azimuth_deg: Number(byId("sat-azimuth").value),
-    elevation_deg: Number(byId("sat-elevation").value),
-    attenuation_db: Number(byId("sat-attenuation").value),
-    enabled: byId("sat-enabled").checked,
-  };
+  const id = byId("satellite-select").value;
+  const current = lastResult.satellite_catalog.find((satellite) => satellite.id === id);
+  const previous = satelliteOverrides[id] || {};
+  const override = {attenuation_db: Number(byId("sat-attenuation").value), enabled: byId("sat-enabled").checked};
+  // Keep live geometry moving unless the learner actually moved the satellite.
+  for (const [field, input] of [["azimuth_deg", "sat-azimuth"], ["elevation_deg", "sat-elevation"]]) {
+    const value = Number(byId(input).value);
+    if (previous[field] !== undefined || !current || Math.abs(value - current[field]) > 1e-9) override[field] = value;
+  }
+  satelliteOverrides[id] = override;
   scheduleSimulation();
 });
 byId("reset-satellite").addEventListener("click", () => {
@@ -306,6 +341,7 @@ byId("follow-satellite").addEventListener("click", () => {
 });
 byId("capture-baseline").addEventListener("click", () => {
   if (!lastResult) return;
+  globe.pauseForDemonstration();
   baseline = structuredClone(lastResult);
   byId("clear-baseline").disabled = false;
   renderComparison(lastResult);
@@ -315,42 +351,6 @@ byId("clear-baseline").addEventListener("click", () => {
   byId("clear-baseline").disabled = true;
   if (lastResult) renderComparison(lastResult);
 });
-
-function drawSpace(result) {
-  const canvas = byId("space");
-  const ctx = canvas.getContext("2d");
-  const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2, earthRadius = 92;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = "#0b1831"; ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 80; i++) {
-    const x = (i * 193 + 37) % w, y = (i * 113 + 19) % h;
-    ctx.fillStyle = i % 4 ? "#30415c" : "#6e80a0"; ctx.fillRect(x, y, 2, 2);
-  }
-  ctx.strokeStyle = "#263c5c"; ctx.lineWidth = 1;
-  for (const radius of [150, 210, 270]) {
-    ctx.beginPath(); ctx.ellipse(cx, cy, radius * 1.6, radius * .72, 0, 0, 2 * Math.PI); ctx.stroke();
-  }
-  const globe = ctx.createRadialGradient(cx - 30, cy - 35, 5, cx, cy, earthRadius);
-  globe.addColorStop(0, "#326b93"); globe.addColorStop(1, "#163456");
-  ctx.fillStyle = globe; ctx.beginPath(); ctx.arc(cx, cy, earthRadius, 0, 2 * Math.PI); ctx.fill();
-  ctx.strokeStyle = "#5686a1"; ctx.lineWidth = 1;
-  for (const r of [0.4, 0.7]) {
-    ctx.beginPath(); ctx.ellipse(cx, cy, earthRadius * r, earthRadius, 0, 0, 2 * Math.PI); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(cx, cy, earthRadius, earthRadius * r, 0, 0, 2 * Math.PI); ctx.stroke();
-  }
-  // The receiver-centred azimuth/elevation projection is schematic, not an orbit plot.
-  for (const sat of result.satellites) {
-    const az = sat.azimuth_deg * Math.PI / 180;
-    const distance = 115 + (90 - sat.elevation_deg) / 90 * 170;
-    const x = cx + Math.sin(az) * distance * 1.35, y = cy - Math.cos(az) * distance * .72;
-    ctx.strokeStyle = "rgba(110,225,199,.45)"; ctx.setLineDash([5, 6]); ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = "#8aacff"; ctx.beginPath(); ctx.arc(x, y, 6, 0, 2 * Math.PI); ctx.fill();
-    ctx.fillStyle = "#b8c8e3"; ctx.font = "13px Segoe UI, sans-serif"; ctx.fillText(String(sat.id), x + 10, y - 7);
-  }
-  ctx.fillStyle = "#5de1b6"; ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "#c8f7e9"; ctx.font = "13px Segoe UI, sans-serif"; ctx.fillText("Receiver", cx + 12, cy + 18);
-  ctx.fillStyle = "#8195b4"; ctx.font = "12px Segoe UI, sans-serif"; ctx.fillText("RECEIVER-CENTRED SCHEMATIC · NOT TO SCALE", 24, h - 22);
-}
 
 function download(name, content, type) {
   const url = URL.createObjectURL(new Blob([content], {type}));
@@ -376,9 +376,12 @@ byId("scenario-file").addEventListener("change", async (event) => {
     const saved = JSON.parse(await file.text());
     if (saved.version !== 1 || !saved.config || typeof saved.config !== "object" || Array.isArray(saved.config) || fields.filter((name) => !["weather", "averaging", "geometry_mode", "orbit_time_h"].includes(name)).some((name) => !(name in saved.config))) throw new Error("Invalid scenario file or unsupported version.");
     if (typeof saved.config.noise_scale !== "number" || Math.abs(saved.config.noise_scale * 10 - Math.round(saved.config.noise_scale * 10)) > 1e-8) throw new Error("Error strength must use increments of 0.1.");
-    simulateScenario(saved.config);
+    // Validate the file even before CelesTrak data has arrived.
+    if (saved.config.geometry_mode === "celestrak" && !globe.constellation()) simulateScenario({...saved.config, geometry_mode: "synthetic"});
+    else runScenario(saved.config);
     satelliteOverrides = structuredClone(saved.config.satellite_overrides ?? {});
-    for (const name of fields) setFieldValue(name, saved.config[name] ?? initialScenario[name]);
+    // Scenario files saved before CelesTrak geometry existed used the synthetic sky.
+    for (const name of fields) setFieldValue(name, saved.config[name] ?? (name === "geometry_mode" ? "synthetic" : initialScenario[name]));
     scheduleSimulation();
   } catch (error) { feedback(`Could not load scenario: ${error.message}`, true); }
   finally { event.target.value = ""; }
@@ -433,7 +436,7 @@ const investigations = [
     name: "6 · Signal strength",
     title: "What happens when a signal weakens?",
     setup: {satellite_count: 8, noise_scale: 1, environment: "open"},
-    question: "Save the result. Select G01, add 20 dB attenuation, and compare its receiver-noise contribution and signal reading.",
+    question: "Save the result. Select the first satellite in the list, add 20 dB attenuation, and compare its receiver-noise contribution and signal reading.",
     answer: "The teaching model increases that satellite's receiver-noise term when you add attenuation. The solver does not weight observations by signal strength, and the strength display does not model real acquisition or loss of lock.",
   },
   {
@@ -454,10 +457,11 @@ const investigations = [
 
 const initialScenario = {
   latitude_deg: 51.5, longitude_deg: -0.1, altitude_m: 0, satellite_count: 8,
-  noise_scale: 1, clock_bias_m: 120, seed: 42, environment: "open", correction: "none", weather: "clear", averaging: "single", geometry_mode: "synthetic", orbit_time_h: 0,
+  noise_scale: 1, clock_bias_m: 120, seed: 42, environment: "open", correction: "none", weather: "clear",   averaging: "single", geometry_mode: "celestrak", orbit_time_h: 0,
 };
 
 function chooseInvestigation(investigation, button) {
+  globe.pauseForDemonstration();
   const config = {...initialScenario, ...investigation.setup};
   for (const name of fields) setFieldValue(name, config[name]);
   satelliteOverrides = {};
@@ -547,5 +551,22 @@ async function loadLessons() {
   } catch (error) { byId("lesson-content").textContent = `Unable to load lessons: ${error.message}`; }
 }
 
+const globe = createGlobe({
+  onSelect: (position) => receiverLink.select(position),
+  onConstellation: (error) => {
+    constellationFailed = Boolean(error);
+    if (byId("geometry_mode").value === "celestrak") scheduleSimulation();
+  },
+});
+const receiverLink = createReceiverLink(globe, byId("latitude_deg"), byId("longitude_deg"), byId("globe-location"), scheduleSimulation);
+
+// While the globe plays, keep the CelesTrak fix in step with the moving satellites.
+setInterval(() => {
+  const editing = ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName);
+  if (lastResult && !editing && !document.hidden && globe.isPlaying() && byId("geometry_mode").value === "celestrak") simulate();
+}, 1000);
+
+bindDemonstrationPause(globe);
+receiverLink.sync();
 loadLessons();
 simulate();
