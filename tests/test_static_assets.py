@@ -37,6 +37,25 @@ class StaticAssetsTests(unittest.TestCase):
                 if path.endswith(".png"):
                     self.assertTrue(body.startswith(b"\x89PNG\r\n\x1a\n"))
 
+    def test_lesson_slide_modules_are_served_but_paths_are_restricted(self):
+        server = SimpleNamespace(server_address=("127.0.0.1", 8765))
+        for path, status in (
+            ("/lesson.js", b"200 OK"),
+            ("/slides/kit.js", b"200 OK"),
+            ("/slides/part-b.js", b"200 OK"),
+            ("/slides/missing.js", b"404"),
+            ("/slides/../app.js", b"404"),
+            ("/slides/%2e%2e/app.js", b"404"),
+            ("/slides/kit.txt", b"404"),
+        ):
+            with self.subTest(path=path):
+                request = InMemoryRequest(path)
+                Handler(request, ("127.0.0.1", 0), server)
+                headers = bytes(request.output).split(b"\r\n\r\n", 1)[0]
+                self.assertIn(status, headers)
+                if status == b"200 OK":
+                    self.assertIn(b"javascript", headers)
+
 
 if __name__ == "__main__":
     unittest.main()

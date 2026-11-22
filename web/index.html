@@ -14,6 +14,7 @@
     <nav aria-label="Main navigation">
       <button class="nav-button active" data-tab="simulator" aria-current="page">Simulator</button>
       <button class="nav-button" data-tab="learn">Learn &amp; practise</button>
+      <button class="nav-button" data-tab="lesson">Lesson companion</button>
     </nav>
     <span class="header-note">An interactive teaching tool</span>
   </header>
@@ -210,6 +211,19 @@
     <section id="learn" class="page" hidden>
       <div class="intro"><div><p class="eyebrow">BUILD YOUR UNDERSTANDING</p><h1>Learn at your own pace.</h1><p>Explore the concepts, try an exercise, and check what you know.</p></div></div>
       <div class="learn-layout"><aside class="card lesson-list"><p class="eyebrow">LESSON GUIDE</p><div id="lesson-nav"></div></aside><article class="card lesson-content" id="lesson-content"><p>Loading lessons…</p></article></div>
+    </section>
+    <section id="lesson" class="page" hidden>
+      <div class="intro"><div><p class="eyebrow">LESSON COMPANION</p><h1>One interactive element per slide.</h1><p>Use alongside the taught brief, or on your own. Use the ← and → keys or the slide list to move between slides.</p></div></div>
+      <div class="companion-layout">
+        <aside class="card companion-list" aria-label="Slides"><p class="eyebrow">SLIDES</p><div id="lesson-slide-nav"></div></aside>
+        <article class="card teaching-card companion-content" aria-labelledby="lesson-title">
+          <div class="companion-heading">
+            <div><p class="eyebrow" id="lesson-eyebrow">SLIDE</p><h2 id="lesson-title">Loading…</h2><p class="muted" id="lesson-objective"></p></div>
+            <div class="companion-pager"><button class="secondary" type="button" id="lesson-prev" aria-label="Previous slide">←</button><span id="lesson-counter" class="small"></span><button class="secondary" type="button" id="lesson-next" aria-label="Next slide">→</button><button class="secondary" type="button" id="lesson-present" aria-pressed="false">Presenting view</button></div>
+          </div>
+          <div id="lesson-stage"></div>
+        </article>
+      </div>
     </section>
   </main>
   <footer>GPS Lab <span>•</span> An educational approximation, not for navigation or safety-critical use.</footer>

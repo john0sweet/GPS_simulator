@@ -76,3 +76,25 @@
 @media(max-width:850px){.tuning-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:850px){.reference-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.experiment-layout{grid-template-columns:1fr}.investigations,.teaching-card{padding:18px}.tuning-grid,.reference-grid{grid-template-columns:1fr 1fr}.experiment-controls .feedback{margin-top:8px}}
+/* Lesson companion */
+.companion-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:20px;align-items:start}
+.companion-list{position:sticky;top:12px;max-height:calc(100vh - 40px);overflow:auto;padding:16px}
+.companion-section{margin:14px 0 4px;color:#6a7a92;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+.companion-button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:0;background:none;border-radius:6px;padding:6px 8px;color:#263851;font:inherit;font-size:13px;cursor:pointer}
+.companion-button:hover{background:#eef3ff}.companion-button.active{background:#dfe8ff;color:#173a8a;font-weight:700}
+.slide-number{min-width:28px;color:#6a7a92;font-variant-numeric:tabular-nums;font-size:11px}
+.companion-heading{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.companion-heading h2{margin:2px 0 4px}.companion-heading .muted{margin:0;max-width:70ch}
+.companion-pager{display:flex;gap:8px;align-items:center}
+.lesson-layout{margin-top:16px;grid-template-columns:minmax(0,2.4fr) minmax(210px,1fr)}
+.lesson-canvas{display:block;width:100%;height:auto;border-radius:8px;background:#0b1831;touch-action:none}
+.lesson-canvas.interactive{cursor:crosshair}
+.lesson-readout{margin-top:10px}.lesson-readout.error{color:#a64038}.lesson-readout.lesson-ok{color:#13795b}
+.lesson-prompts{margin-top:18px;background:#f4f7ff;border-radius:8px;padding:12px 16px}
+.lesson-prompts h3{font-size:14px;margin:0 0 6px}.lesson-prompts ol{margin:0;padding-left:20px;font-size:13px;line-height:1.6}
+.lesson-notes{margin-top:12px;color:#52637c}
+#lesson.presenting .intro,#lesson.presenting .companion-list{display:none}
+#lesson.presenting .companion-layout{grid-template-columns:1fr}
+#lesson.presenting .lesson-layout{grid-template-columns:minmax(0,3fr) minmax(220px,1fr)}
+@media(max-width:900px){.companion-layout{grid-template-columns:1fr}.companion-list{position:static;max-height:260px}}
+@media(max-width:700px){.lesson-layout,#lesson.presenting .lesson-layout{grid-template-columns:1fr}}

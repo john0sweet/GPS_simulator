@@ -2,6 +2,7 @@ import {simulate as simulateScenario} from "./simulator.js";
 import {clockNanosecondsToMetres, clockMetresToNanoseconds, positionErrorComponents} from "./experiments.js";
 import {bindDemonstrationPause, createGlobe, createReceiverLink} from "./globe.js";
 import "./labs.js";
+import {createLesson} from "./lesson.js";
 
 "use strict";
 
@@ -497,8 +498,11 @@ for (const button of document.querySelectorAll(".nav-button")) {
       if (active) tab.setAttribute("aria-current", "page"); else tab.removeAttribute("aria-current");
     }
     for (const page of document.querySelectorAll(".page")) page.hidden = page.id !== button.dataset.tab;
+    if (button.dataset.tab === "lesson") lesson.show(lesson.index);
   });
 }
+const lesson = createLesson();
+if (lesson.fromHash() >= 0) document.querySelector('.nav-button[data-tab="lesson"]').click();
 
 function textElement(tag, text, className) {
   const element = document.createElement(tag);

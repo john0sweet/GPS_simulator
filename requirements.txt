@@ -50,6 +50,13 @@ Teaching and study
 - Guided scenarios provide predictions, controls and saved baseline comparisons. A 2D ranging exercise demonstrates common clock bias; an acquisition exercise correlates generated GPS L1 C/A codes for PRNs 1–5 using serial and FFT searches; a simple early–late loop illustrates code-phase tracking; an idealized circular orbit diagram shows a ground track. Selectable explanations cover system segments, frequencies, starts and legacy navigation-message contents.
 - The acquisition exercise uses one complex sample per chip, deterministic interference and a selectable single Doppler hypothesis; it does not model RF, carrier tracking or navigation data. The tracking exercise is a simplified triangular-peak loop, not a full receiver. The ground-track diagram can be set to the selected idealized satellite and time but is not automatically synchronized with the globe or based on real ephemerides. Startup types are conceptual, not timed simulations.
 
+Lesson companion
+- The application augments the taught GPS brief (the slide deck is kept outside the repository): every slide that is not hidden in the deck (49 slides) has one interactive element in the Lesson companion tab, covering introduction, positioning, signal, startup, error sources, other GNSS, augmentation, modernisation and NAVWAR topics.
+- Each element states a learning objective, lets the learner change at least one input and see the consequence on a canvas and in a text readout, offers "Try this" prompts for self-study, and documents its simplifications under "Model notes and limits".
+- Learners and teachers can move between elements with a grouped slide list, previous/next buttons, arrow and Page Up/Down keys, and #slide-N deep links. A presenting view hides the slide list for projection.
+- NAVWAR elements are conceptual and illustrative, use synthetic data, and must not provide operational guidance on interference or spoofing.
+- Each element's model functions are unit-tested, every element is drawn with each control option in an automated smoke test, and a test checks that every visible slide has an element.
+
 Future work
 - Connect ephemeris-based orbital propagation to continuously synchronized sky and ground-track views, and add realistic satellite visibility, signal loss and environmental models.
 - Extend the signal and receiver experiments with automatic Doppler search, realistic tracking loops, timed startup types and navigation-message decoding; extend exercise feedback and teacher-led workflows.

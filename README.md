@@ -15,7 +15,8 @@ The GitHub Actions workflow publishes the site when changes are pushed to `main`
 3. Run `py app.py` to preview the site locally, then open the address printed in the terminal if a browser does not open automatically. This optional server is not needed for the GitHub Pages deployment.
 4. On **Simulator**, choose an investigation, save the starting result for comparison, then follow the prompt to change a setting. The results update automatically; **Run simulation** also applies the current inputs.
 5. Select **Learn & practise** for explanations, exercises and self-check questions.
-6. Press `Ctrl+C` in the terminal to stop the server.
+6. Select **Lesson companion** to step through one interactive element for each slide of the taught GPS brief (see below).
+7. Press `Ctrl+C` in the terminal to stop the server.
 
 There are no third-party Python packages to install. If `py` is not available, try `python app.py`. The provided `requirements.txt` is a requirements document, **not** a pip dependency list.
 
@@ -53,9 +54,20 @@ The acquisition experiment generates one 1,023-chip L1 C/A code period for PRNs 
 
 The optional moving-constellation mode uses 24 idealized circular 55°-inclination orbits in six planes, Earth rotation and a 5° elevation mask to select up to the requested number of highest satellites. Its time is relative to an arbitrary starting geometry, not a calendar date. Satellite identifiers and orbits are synthetic and not real ephemerides. Error draws are assigned in current elevation order, so changing time does not preserve each satellite's error draw. **Show this satellite's ground track** sets the ground-track diagram to the selected satellite and current time; subsequent changes are independent until the button is used again. The ground track always shows the unmodified orbit, not any manual sky-direction override. Earth rotation during individual signal travel is not modelled.
 
-The lessons and interactive references cover system segments, trilateration, GPS frequencies and codes, navigation messages, receiver starts, acquisition and tracking, error sources and mitigation, other GNSS, applications, and modernization. Startup descriptions are conceptual, not startup-time simulations. The application does **not** decode navigation messages, simulate other constellations, or implement operational DGPS/SBAS.
+The lessons and interactive references cover system segments, trilateration, GPS frequencies and codes, navigation messages, receiver starts, acquisition and tracking, error sources and mitigation, other GNSS, applications, and modernization. Startup descriptions are conceptual, not startup-time simulations. The application does **not** decode navigation messages or implement operational DGPS/SBAS, and the main simulator uses GPS only; the Lesson companion's other-constellation view uses idealised orbits for comparison.
 
 All simulation runs in the visitor's browser; no scenario data is sent to a server. The constellation visualization requests public orbital data from CelesTrak as described above. Scenario and CSV exports are local browser downloads. The Python standard-library server is retained only as an optional local preview and listens on `127.0.0.1`.
+
+## Lesson companion
+
+The **Lesson companion** tab pairs each visible slide of the taught GPS brief (49 slides, from "How GPS knows where you are" to "Receiver choices") with a small interactive element. The slide deck itself is not part of the repository.
+
+- **Navigate** with the slide list, the ← / → buttons, or the ←, →, Page Up and Page Down keys (when no control has focus). Each slide has a shareable link such as `#slide-9`.
+- **Presenting view** hides the slide list and enlarges the diagram for projection.
+- Each element shows a learning objective, live readout, **Try this** prompts for self-study, and **Model notes and limits** describing simplifications.
+- Navigation-warfare elements (slides 122–149) are conceptual awareness aids using illustrative or synthetic data. They show effects, detection and resilience, not real-world interference locations or operational techniques.
+
+Elements live in `web/slides/part-a.js` … `part-f.js` and share drawing and orbit helpers in `web/slides/kit.js`. `web/lesson.js` lists the slides and mounts each element's controls, canvas and readout.
 
 ## Development
 

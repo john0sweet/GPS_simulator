@@ -2,6 +2,7 @@
 
 import json
 import mimetypes
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -47,11 +48,15 @@ class Handler(BaseHTTPRequestHandler):
             "/earth.png": "earth.png",
             "/experiments.js": "experiments.js",
             "/labs.js": "labs.js",
+            "/lesson.js": "lesson.js",
             "/simulator.js": "simulator.js",
             "/style.css": "style.css",
             "/teaching.css": "teaching.css",
         }
         filename = files.get(path)
+        slide_match = re.fullmatch(r"/slides/([a-z0-9-]{1,40})\.js", path)
+        if filename is None and slide_match and (STATIC / "slides" / f"{slide_match[1]}.js").is_file():
+            filename = f"slides/{slide_match[1]}.js"
         if filename is None:
             self.send_error(404)
             return
