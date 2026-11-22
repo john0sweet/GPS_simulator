@@ -3,3 +3,6 @@ __pycache__/
 .venv/
 .vscode/
 reference data/Declass GPS brief based on 2_27.pptx
+
+# Fact-check report (references the private lesson deck)
+docs/fact-check-report.md
